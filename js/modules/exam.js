@@ -202,7 +202,7 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
 }
 
 /* --------------------------------------------------------------- review */
-function reviewSection(root, go, { examId, sectionNo }) {
+function reviewSection(root, go, { examId, sectionNo, only }) {
   const exam = EXAMS.find((e) => e.id === examId);
   const section = exam.sections.find((s) => s.no === sectionNo);
   const prog = S.getState().exams?.[examId]?.[sectionNo] || {};
@@ -212,7 +212,7 @@ function reviewSection(root, go, { examId, sectionNo }) {
   for (const q of qs) if (answers[q.n] === q.ans) correct++;
   const score = S.estimateScore(correct, qs.length);
   const ex = S.exemptionStatus(score);
-  const isPracticeMode = !!prog.only;     // single-question-type practice is not a full section
+  const isPracticeMode = !!(prog.only || only);  // single-question-type practice is not a full section
 
   const head = el("div", { class: "spread", style: "margin-bottom:14px" },
     el("div", { class: "row", style: "gap:10px" },

@@ -62,6 +62,8 @@ const vocab = await import(ROOT + "js/modules/vocab.js");
 const exams = await import(ROOT + "js/modules/exam.js");
 const sim = await import(ROOT + "js/modules/sim.js");
 const settings = await import(ROOT + "js/modules/settings.js");
+const addword = await import(ROOT + "js/modules/addword.js");
+const ui = await import(ROOT + "js/ui.js");
 
 const go = (route, params = {}) => { render(route, params); };
 let currentRoute = null;
@@ -246,6 +248,48 @@ ok(v.querySelector(".gauge"), "simulation gauge");
 ok(v.querySelectorAll(".li").length === 3, "per-section breakdown", String(v.querySelectorAll(".li").length));
 ok(txt(v).includes("3 המסקנות"), "debrief conclusions");
 ok(/134|פטור/.test(txt(v)), "exemption threshold explained");
+
+/* ================= practice gauge (no misleading NITE estimate) ================= */
+render("exams", { view: "review", examId: "amir-1am", sectionNo: 1, only: "rs" });
+v = document.getElementById("view");
+ok(txt(v).includes("ללא אומדן ציון"), "focused practice hides NITE estimate");
+ok(/\d+%/.test(txt(v)), "focused practice shows percent accuracy", txt(v).match(/\d+%/)?.[0] || "");
+
+/* ================= manual word add ================= */
+document.querySelectorAll(".modal-back").forEach((n) => n.remove());   // clear leftover saver modal
+const addBefore = S.allCards().length;
+addword.addWordModal();
+await wait(60);
+const m2 = document.querySelector(".modal");
+ok(!!m2, "manual add modal opens");
+const [enIn, heIn] = m2.querySelectorAll("input.inp");
+enIn.value = "ubiquitous";
+heIn.value = "נפוץ בכל מקום";
+click(byText(".modal .btn", "הוסף כרטיס"));
+await wait(80);
+const added = S.allCards().find((c) => c.en === "ubiquitous");
+ok(!!added, "manual card appears in bank", `${addBefore} → ${S.allCards().length}`);
+ok(added && S.stOf(added.id) === 1, "manual card starts as hard (🔴)");
+ok(!document.querySelector(".modal"), "modal closes after save");
+addword.addWordModal();
+await wait(60);
+const m3 = document.querySelector(".modal");
+const [en2, he2] = m3.querySelectorAll("input.inp");
+en2.value = "ubiquitous";
+he2.value = "נפוץ בכל מקום";
+const n2 = S.allCards().length;
+click(byText(".modal .btn", "הוסף כרטיס"));
+await wait(80);
+ok(S.allCards().length === n2, "duplicate manual word not re-added", `${n2} stays`);
+const dupModal = document.querySelector(".modal");
+if (dupModal) dupModal.querySelector(".icbtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+await wait(40);
+
+/* ================= export/import round-trip keeps manual word ================= */
+const code2 = S.exportCode();
+ok(code2.length > 700, "sync code grows with manual card", `${code2.length} chars`);
+S.importCode(code2);
+ok(!!S.allCards().find((c) => c.en === "ubiquitous"), "manual card survives sync round-trip");
 
 console.log(`\n———  ${pass} passed · ${fail} failed  ———`);
 process.exit(fail ? 1 : 0);
