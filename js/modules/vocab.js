@@ -5,6 +5,7 @@
 import * as S from "../store.js";
 import { el, toast, speak, speakButton, pct, modal } from "../ui.js";
 import { shuffle } from "../store.js";
+import { addWordModal } from "./addword.js";
 
 export function render(root, go, params = {}) {
   if (params.mode) startSession(root, go, params);
@@ -21,7 +22,9 @@ function renderPicker(root, go) {
     el("div", {},
       el("h1", { style: "margin:0" }, "אוצר מילים · EN → HE"),
       el("div", { class: "sub muted small" }, "זיהוי פסיבי בלבד — אנגלית בפרונט, עברית בתשובה. בדיוק כמו באמירנט.")),
-    el("button", { class: "btn", onclick: () => importerModal() }, "⬇ ייבוא מ-Quizlet"));
+    el("div", { class: "row", style: "gap:8px" },
+      el("button", { class: "btn sm", onclick: () => addWordModal() }, "➕ מילה ידנית"),
+      el("button", { class: "btn", onclick: () => importerModal() }, "⬇ ייבוא מ-Quizlet")));
 
   const quick = el("div", { class: "grid g3", style: "margin-bottom:18px" },
     quickCard("⚡", "סינון בזק · רמזור", `${counts.unseen} מילים חדשות`, () => go("study", { mode: "triage", deck: "all" }), "primary"),
@@ -32,7 +35,7 @@ function renderPicker(root, go) {
     specUnit("🔴", "חפיסת מילים קשות", counts.hard, () => go("study", { mode: "srs", deck: "hard" }), "hard"),
     specUnit("🟡", "חפיסת רענון", counts.refresh, () => go("study", { mode: "triage", deck: "refresh" }), "ref"),
     specUnit("🟢", "מאומת — לסקירה", counts.mastered, () => go("study", { mode: "triage", deck: "mastered" }), ""),
-    specUnit("➕", "הוספה ידנית / ייבוא", Object.keys(S.getState().imported).length, () => importerModal(), ""));
+    specUnit("➕", "הוספה ידנית / ייבוא", Object.keys(S.getState().imported).length, () => addWordModal(), ""));
 
   const unitGrid = el("div", { class: "units" },
     units.map((u) => {
@@ -156,7 +159,8 @@ function triageMode(root, go, cards, deck) {
       el("div", { class: "flash-wrap" }, flash,
         el("div", { class: "row", style: "gap:10px" },
           speakButton(card.en),
-          el("button", { class: "btn sm ghost", onclick: () => { revealed = true; draw(); } }, "הצג משמעות"))),
+          el("button", { class: "btn sm ghost", onclick: () => { revealed = true; draw(); } }, "הצג משמעות"),
+          el("button", { class: "btn sm ghost", onclick: () => addWordModal() }, "➕ מילה"))),
       tri);
     window.__triageKeys = (e) => {
       if (["1", "2", "3"].includes(e.key)) { e.preventDefault(); gradeAndNext({ 1: 3, 2: 2, 3: 1 }[e.key]); }

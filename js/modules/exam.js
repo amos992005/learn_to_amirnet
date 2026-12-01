@@ -271,9 +271,9 @@ function reviewSection(root, go, { examId, sectionNo }) {
   root.append(head,
     el("div", { class: "grid g2", style: "align-items:center" },
       el("div", { class: "card", style: "text-align:center" },
-        gauge,
+        isPracticeMode ? practiceGauge(correct, qs.length) : gauge,
         isPracticeMode ? el("p", { class: "tiny dim", style: "margin:6px 0 0" },
-          "אומדן הציון מחושב רק על פרק שלם — כאן זה אחוז דיוק בלבד.") : null),
+          "אומדן ציון NITE מחושב רק על פרק שלם — כאן זה אחוז דיוק בתרגול.") : null),
       el("div", { class: "card" },
         el("h2", { class: "sec" }, "🎯 מה לעשות עכשיו"),
         el("ul", { class: "small muted", style: "margin:0;padding-inline-start:18px;line-height:1.9" },
@@ -284,6 +284,21 @@ function reviewSection(root, go, { examId, sectionNo }) {
     kindRow,
     el("h2", { class: "sec" }, "📋 תחקור מלא"),
     list);
+}
+
+function practiceGauge(correct, total) {
+  const p = pct(correct, total);
+  const wrap = el("div", { class: "gauge" });
+  const r = 92, c = 2 * Math.PI * r;
+  const col = p >= 80 ? "#22c55e" : p >= 60 ? "#f5b400" : "#ef4444";
+  wrap.innerHTML = `
+    <svg width="230" height="230" viewBox="0 0 230 230">
+      <circle cx="115" cy="115" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="14"/>
+      <circle cx="115" cy="115" r="${r}" fill="none" stroke="${col}" stroke-width="14"
+        stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p / 100)}"/>
+    </svg>
+    <div class="val"><b style="color:${col}">${p}%</b><span>דיוק בתרגול · ${correct}/${total}</span></div>`;
+  return wrap;
 }
 
 function saveWordFromStem(stem) {
@@ -306,7 +321,7 @@ function wordify(text) {
   return esc(text).replace(/____/g, '<span style="display:inline-block;min-width:70px;border-bottom:2px solid var(--brand);vertical-align:baseline"></span>');
 }
 
-export function scoreGauge(score) {
+export function scoreGauge(score, { label = "אומדן NITE · פטור ב-134", big } = {}) {
   const r = 92, c = 2 * Math.PI * r;
   const p = Math.max(0, Math.min(1, (score - 50) / 100));
   const col = score >= 134 ? "#22c55e" : score >= 120 ? "#f5b400" : "#ef4444";
@@ -317,6 +332,6 @@ export function scoreGauge(score) {
       <circle cx="115" cy="115" r="${r}" fill="none" stroke="${col}" stroke-width="14"
         stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p)}"/>
     </svg>
-    <div class="val"><b style="color:${col}">${score}</b><span>אומדן NITE · פטור ב-134</span></div>`;
+    <div class="val"><b style="color:${col}">${big ?? score}</b><span>${label}</span></div>`;
   return wrap;
 }
