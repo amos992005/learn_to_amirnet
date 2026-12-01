@@ -1,1 +1,1 @@
-# triggers CI visual check (path v5)
+# triggers CI visual check (dashboard fix)
