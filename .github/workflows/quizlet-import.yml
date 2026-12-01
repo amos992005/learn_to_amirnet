@@ -9,21 +9,62 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch Quizlet set 505425269
+      - name: Strategy A - plain curl with full browser headers
+        continue-on-error: true
         run: |
           mkdir -p raw
-          for p in 1 2 3 4 5 6; do
-            curl -sL --max-time 60 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" \
-              "https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=250&page=$p" \
-              -o "raw/page$p.json"
-            echo "page $p: $(wc -c < raw/page$p.json) bytes"
-          done
-      - name: Commit raw
+          curl -sL --max-time 60 \
+            -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" \
+            -H "Accept: application/json, text/plain, */*" \
+            -H "Accept-Language: en-US,en;q=0.9" \
+            -H "Referer: https://quizlet.com/505425269/" \
+            -H "x-requested-with: XMLHttpRequest" \
+            "https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1" \
+            -o raw/a.json || true
+          head -c 120 raw/a.json; echo
+      - name: Strategy B - r.jina.ai reader
+        continue-on-error: true
+        run: |
+          curl -sL --max-time 90 "https://r.jina.ai/https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1" -o raw/b.txt || true
+          head -c 200 raw/b.txt; echo
+      - name: Strategy C - playwright headless chrome
+        continue-on-error: true
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright@1.49.0 >/dev/null 2>&1
+          npx playwright install chromium >/dev/null 2>&1
+          cat > scrape.js <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const b = await chromium.launch({ args:['--no-sandbox'] });
+            const ctx = await b.newContext({ locale:'he-IL', viewport:{width:1280,height:900},
+              userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' });
+            const p = await ctx.newPage();
+            await p.goto('https://quizlet.com/505425269/', { waitUntil:'domcontentloaded', timeout:90000 });
+            await p.waitForTimeout(8000);
+            const title = await p.title();
+            console.log('TITLE:', title);
+            const data = await p.evaluate(async () => {
+              const url = '/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1';
+              const r = await fetch(url, { headers: { 'x-requested-with':'XMLHttpRequest' } });
+              const t = await r.text();
+              return { status: r.status, body: t };
+            });
+            console.log('STATUS', data.status, 'LEN', data.body.length);
+            require('fs').writeFileSync('raw/c.json', data.body);
+            await b.close();
+          })();
+          JS
+          mkdir -p raw && node scrape.js || true
+          head -c 300 raw/c.json 2>/dev/null; echo
+      - name: Commit whatever we got
         run: |
           git config user.name "quizlet-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add raw
-          git commit -m "chore: raw quizlet dump" || echo "nothing"
-          git push
+          git add -f raw scrape.js package.json 2>/dev/null || true
+          git commit -m "chore: raw quizlet dump" || echo nothing
+          git pull --rebase -q origin arena/23292435-learn-to-amirnet || true
+          git push origin HEAD:arena/23292435-learn-to-amirnet || true
