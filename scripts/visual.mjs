@@ -23,10 +23,16 @@ async function shot(name, hash, { w = 1280, h = 900, act } = {}) {
   const page = await ctx.newPage();
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
-  await page.goto(`http://127.0.0.1:8099/#/${hash}`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(450);
-  if (act) await act(page);
-  await page.screenshot({ path: join(ROOT, "raw", `shot_${name}.png`) });
+  try {
+    await page.goto(`http://127.0.0.1:8099/#/${hash}`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(450);
+    if (act) await act(page);
+  } catch (e) {
+    errors.push(`${name}: action failed — ${e.message.split("\n")[0]}`);
+  }
+  try {
+    await page.screenshot({ path: join(ROOT, "raw", `shot_${name}.png`) });
+  } catch (e) { errors.push(`${name}: screenshot failed — ${e.message.split("\n")[0]}`); }
   await ctx.close();
 }
 
@@ -43,6 +49,21 @@ await shot("addword", "vocab", { act: async (p) => {
   await p.click("text=מילה ידנית");
   await p.waitForTimeout(400);
 } });
+await shot("path", "path?day=1");
+await shot("chunklearn", "path?day=1&view=chunk&idx=0");
+await shot("chunkquiz", "path?day=1&view=chunk&idx=0", { act: async (p) => {
+  await p.click("text=המשך למשחק הזיכרון");
+  await p.waitForTimeout(250);
+  await p.click("text=לבוחן השליטה");
+  await p.waitForTimeout(600);
+} });
+await shot("matchgame", "path?day=1&view=chunk&idx=0", { act: async (p) => {
+  await p.click("text=המשך למשחק הזיכרון");
+  await p.waitForTimeout(300);
+  await p.click(".match.en >> nth=0");
+  await p.waitForTimeout(300);
+} });
+await shot("pathmobile", "path?day=1", { w: 390, h: 844 });
 
 console.log(errors.length ? "ERRORS:\n" + errors.join("\n") : "ERRORS: none");
 await browser.close();

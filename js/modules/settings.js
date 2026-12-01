@@ -53,16 +53,35 @@ export function render(root, go) {
             class: "inp", type: "date", value: s.examDate,
             onchange: (e) => { S.updateSettings({ examDate: e.target.value }); toast("תאריך הבחינה עודכן", "ok"); },
           })),
-          field("יעד יומי (כרטיסים)", el("input", {
-            class: "inp", type: "number", min: 10, max: 300, value: s.dailyGoal,
-            onchange: (e) => S.updateSettings({ dailyGoal: +e.target.value }),
-          })),
+          field("מילים ליום במסלול (כפולה של 10)", el("select", {
+            class: "inp",
+            onchange: (e) => {
+              const q = +e.target.value;
+              modal({
+                title: `לחלק ${q} מילים ליום?`,
+                body: el("p", { class: "muted small" },
+                  `המאגר (${S.pathCards().length} כרטיסים) יחולק מחדש לימים של ${q} מילים. התקדמות שכבר נשמרה לפי כרטיס נשמרת, אבל בחירות המבחן המצטבר ייבנו מחדש.`),
+                actions: [{ label: "ביטול", class: "ghost" }, { label: "חלק מחדש", class: "primary", onClick: () => {
+                  S.updateSettings({ dailyQuota: q }); S.shiftPath();
+                  toast(`חלוקה חדשה: ${q} מילים ליום`, "ok"); go("settings");
+                } }],
+              });
+            },
+          }, [10, 20, 30, 40, 50, 60].map((n) => el("option", { value: n, selected: (s.dailyQuota || 30) === n }, `${n} מילים ליום`)))),
+          field("גודל המבחן המצטבר (20–50)", el("select", {
+            class: "inp",
+            onchange: (e) => { S.updateSettings({ cumulativeSize: +e.target.value }); toast("גודל המבחן המצטבר עודכן", "ok"); },
+          }, [20, 25, 30, 40, 50].map((n) => el("option", { value: n, selected: (s.cumulativeSize || 30) === n }, `${n} מילים`)))),
           field("שניות בטריוויה", el("select", {
             class: "inp", onchange: (e) => S.updateSettings({ reflexSeconds: +e.target.value }),
           }, [3, 4, 5, 6].map((n) => el("option", { value: n, selected: s.reflexSeconds === n }, `${n} שניות`)))),
           field("מהירות הקראה", el("select", {
             class: "inp", onchange: (e) => S.updateSettings({ ttsRate: +e.target.value }),
           }, [0.75, 0.9, 1.0, 1.15].map((n) => el("option", { value: n, selected: Math.abs(s.ttsRate - n) < .01 }, `${n}×`))))),
+        el("div", { class: "explain", style: "margin-top:4px" },
+          `כרגע ${S.pathCards().length} כרטיסים ÷ ${S.quota()} מילים = ${S.maxPathDay()} ימי לימוד. ` +
+          `ייבוא סט Quizlet 505425269 (1,183 כרטיסים) יאריך אוטומטית את המסלול ל-${Math.ceil(1183 / S.quota())} ימים. ` +
+          `רוצים בדיוק 35 יום? בחרו ${Math.max(10, Math.ceil(S.pathCards().length / 35 / 10) * 10)} מילים ליום.`),
         el("div", { class: "row", style: "margin-top:12px" },
           el("button", { class: "btn sm", onclick: () => {
             const d = new Date(Date.now() + 35 * 86400000).toISOString().slice(0, 10);
@@ -101,16 +120,17 @@ export function render(root, go) {
   /* ---- plan ---- */
   const planCard = el("div", { class: "card", style: "margin-top:16px" },
     el("div", { class: "spread" },
-      el("h2", { class: "sec", style: "margin:0" }, "🗓 תוכנית 35 יום"),
-      el("span", { class: "pill brand" }, `יום ${S.currentPlanDay()} היום`)),
+      el("h2", { class: "sec", style: "margin:0" }, "🗓 ימי המסלול"),
+      el("span", { class: "pill brand" }, `יום ${S.currentDay()} היום`)),
     el("div", { class: "plan", style: "margin-top:12px" },
       S.PLAN.map((d) => {
-        const done = !!st.plan?.[d.i];
-        const cur = d.i === S.currentPlanDay();
-        return el("div", { class: `day ${cur ? "today" : ""} ${done ? "done" : ""}` },
+        const done = S.isDayComplete(d.i);
+        const cur = d.i === S.currentDay();
+        return el("div", { class: `day ${cur ? "today" : ""} ${done ? "done" : ""}`, style: "cursor:pointer",
+          onclick: () => go("path", { day: d.i }) },
           el("div", { class: "num" }, el("b", {}, String(d.i)), el("span", {}, cur ? "היום" : "יום")),
           el("div", { class: "grow" }, el("div", { class: "t" }, d.title), el("div", { class: "d" }, d.sub)),
-          el("button", { class: `check ${done ? "on" : ""}`, onclick: () => { S.togglePlanDay(d.i); go("settings"); } }, "✓"));
+          el("span", { class: `check ${done ? "on" : ""}` }, "✓"));
       })));
   root.append(planCard);
 
@@ -119,6 +139,7 @@ export function render(root, go) {
     el("h2", { class: "sec" }, "ℹ️ על הנתונים"),
     el("ul", { class: "small muted", style: "margin:0;padding-inline-start:18px;line-height:1.9" },
       el("li", {}, "358 כרטיסים מובנים: 250 מילות NITE + 108 מילות קישור אקדמיות."),
+      el("li", {}, `המסלול היומי מחלק את כל הכרטיסים לימים של ${S.quota()} מילים (${Math.ceil(S.pathCards().length / S.quota())} ימים). כל מילה מיובאת נכנסת אוטומטית למסלול.`),
       el("li", {}, "סט Quizlet 505425269 (1,183 כרטיסים) — לייבוא בלחיצה אחת דרך „ייבוא מ-Quizlet”."),
       el("li", {}, "285 שאלות אמיתיות מ-4 נוסחי בחינות אמי\"ר רשמיות של מאל\"ו, עם תחקור בעברית."),
       el("li", {}, "השאלות הן מתוך נוסחי בחינות לדוגמה של המרכז הארצי לבחינות ולהערכה (מאל\"ו), בעל זכויות היוצרים. השימוש נעשה באחריות המשתמש בלבד."))));

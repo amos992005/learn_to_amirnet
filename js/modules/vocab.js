@@ -27,9 +27,32 @@ function renderPicker(root, go) {
       el("button", { class: "btn", onclick: () => importerModal() }, "⬇ ייבוא מ-Quizlet")));
 
   const quick = el("div", { class: "grid g3", style: "margin-bottom:18px" },
-    quickCard("⚡", "סינון בזק · רמזור", `${counts.unseen} מילים חדשות`, () => go("study", { mode: "triage", deck: "all" }), "primary"),
+    quickCard("🎯", "המשך את המסלול היומי", (() => { const d = S.currentDay(); return `יום ${d} · ${S.dayWords(d).length} מילים · ${S.dayChunks(d).length} קבוצות`; })(), () => go("path", { day: S.currentDay() }), "primary"),
+    quickCard("⚡", "סינון בזק · רמזור", `${counts.unseen} מילים חדשות`, () => go("study", { mode: "triage", deck: "all" }), ""),
     quickCard("🔁", "חזרות היום", `${due.total} כרטיסים ממתינים`, () => go("study", { mode: "srs", deck: "due" }), due.total ? "" : "disabled"),
     quickCard("🔥", "טריוויה 4 שניות", `${counts.hard} מילים קשות`, () => go("study", { mode: "reflex", deck: "hard" }), counts.hard ? "" : "disabled"));
+
+  /* --- study days (daily mastery path) --- */
+  const days = S.dayAssignment();
+  const curDay = S.currentDay();
+  const dayGrid = el("div", { class: "chunk-grid", style: "margin-bottom:18px" },
+    days.slice(0, 40).map((d) => {
+      const words = S.dayWords(d.day);
+      const done = S.isDayComplete(d.day);
+      const isCur = d.day === curDay;
+      const chunksDone = S.chunksDoneCount(d.day);
+      return el("button", {
+        class: `chunk ${done ? "done" : ""} ${isCur ? "next" : ""} ${d.day > curDay ? "locked" : ""}`,
+        onclick: () => go("path", { day: d.day }),
+      },
+        el("div", { class: "row", style: "gap:8px" },
+          el("span", { class: "chunk-n" }, done ? "✅" : isCur ? "▶" : String(d.day)),
+          el("div", {},
+            el("div", { class: "t" }, `יום ${d.day}`),
+            el("div", { class: "c" }, `${words.length} מילים · ${Math.ceil(words.length / 10)} קבוצות`))),
+        el("div", { class: "bar" }, el("i", { style: `width:${pct(chunksDone, Math.ceil(words.length / 10))}%;background:linear-gradient(90deg,var(--brand),var(--accent))` })),
+        el("div", { class: "c tiny" }, done ? "100% הושלם" : `${chunksDone}/${Math.ceil(words.length / 10)} קבוצות · ${words[0]?.en || ""}`));
+    }));
 
   const special = el("div", { class: "units", style: "margin-bottom:18px" },
     specUnit("🔴", "חפיסת מילים קשות", counts.hard, () => go("study", { mode: "srs", deck: "hard" }), "hard"),
@@ -55,7 +78,9 @@ function renderPicker(root, go) {
         })));
     }));
 
-  root.append(head, quick, special,
+  root.append(head, quick,
+    el("h2", { class: "sec" }, `🎯 ימי לימוד — מסלול שליטה (${days.length})`), dayGrid,
+    special,
     el("h2", { class: "sec" }, `📚 יחידות לימוד (${units.length})`), unitGrid);
 }
 
