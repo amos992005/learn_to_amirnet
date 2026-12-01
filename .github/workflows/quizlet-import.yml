@@ -2,44 +2,30 @@ name: NITE Harvest
 on:
   workflow_dispatch:
   push:
-    paths: ['scripts/harvest.sh']
+    paths: ['scripts/harvest*.sh']
 jobs:
   fetch:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: curl_cffi impersonation
+      - name: Keys
         run: |
-          set +e
           mkdir -p raw
-          pip install --quiet curl_cffi 2>&1 | tail -1
-          python3 - <<'PY'
-          import json
-          from curl_cffi import requests
-          url = "https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1"
-          for imp in ["chrome131","chrome124","safari17_0","chrome110"]:
-              try:
-                  s = requests.Session(impersonate=imp)
-                  r = s.get("https://quizlet.com/505425269/", timeout=40)
-                  print(imp, "home", r.status_code, len(r.text), "captcha" if "Captcha" in r.text else "OK")
-                  r2 = s.get(url, timeout=60, headers={"Referer":"https://quizlet.com/505425269/"})
-                  print(imp, "api", r2.status_code, len(r2.text), r2.text[:80].replace("\n"," "))
-                  if r2.status_code == 200 and r2.text.startswith("{"):
-                      open("raw/quizlet.json","w").write(r2.text)
-                      d = json.loads(r2.text)
-                      items = d["responses"][0]["models"]["studiableItem"]
-                      print("ITEMS", len(items))
-                      break
-              except Exception as e:
-                  print(imp, "ERR", str(e)[:100])
-          PY
-          ls -la raw/
+          for n in 1 2 3; do
+            for u in "https://www.nite.org.il/wp-content/uploads/2024/11/amirnet-answer-key-test-$n.pdf" "https://www.nite.org.il/wp-content/uploads/2026/03/amirnet-answer-key-test-$n.pdf"; do
+              curl -sL --max-time 60 "$u" -o "raw/key_$n.pdf"
+              s=$(wc -c < raw/key_$n.pdf)
+              echo "$u -> $s"
+              if [ "$s" -gt 5000 ]; then break; fi
+            done
+          done
+          sudo apt-get install -y poppler-utils >/dev/null 2>&1
+          for n in 1 2 3; do pdftotext -layout raw/key_$n.pdf raw/key_$n.txt 2>/dev/null; echo "== key$n"; head -40 raw/key_$n.txt; done
       - name: Commit
         run: |
-          git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
-          git add -f raw; git commit -m "chore: cffi attempt" || echo nothing
+          git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add -f raw; git commit -m "chore: amirnet keys" || echo nothing
           git pull --rebase -q origin arena/23292435-learn-to-amirnet || true
           git push origin HEAD:arena/23292435-learn-to-amirnet || true
