@@ -9,37 +9,49 @@ def load(path):
 def parse_answers_from_pdf(pdf_path):
     """Exact NITE answer key via word geometry.
 
-    Key page layout: a row of question numbers written 27..1 (or 22..1) left->right,
-    then a row of answers where the k-th answer belongs to question n_k in the same
-    horizontal slot.  Pairing by sorted x is therefore unambiguous.
+    Key page layout (reading LTR x):
+        27 26 25 ... 2 1        <- row of question numbers, 27 leftmost
+        3  4  1  ... 4 3        <- answers; the answer for Q1 is RIGHTMOST
+    so answers[i] belongs to question n-1-i.  Each SECTION block is keyed
+    separately because numbering restarts at 1 in every section.
     """
     import pymupdf
     doc = pymupdf.open(pdf_path)
-    key = {}
+    keys = []           # [{q: ans}, ...] in section order
     for page in doc:
         if "מפתח תשובות נכונות" not in page.get_text():
             continue
         rows = {}
         for w in page.get_text("words"):
             rows.setdefault(round(w[1] / 3), []).append((w[0], w[4]))
-        num_rows, ans_rows = [], []
+        sec, num_rows, ans_rows = None, [], []
         for y in sorted(rows):
-            toks = sorted(rows[y])
-            vals = [t[1] for t in toks]
+            vals = [t[1] for t in sorted(rows[y])]
+            if any("SECTION" == v for v in vals):
+                if num_rows and ans_rows:
+                    keys.append(_pair(num_rows, ans_rows))
+                    num_rows, ans_rows = [], []
+                continue
             if len(vals) < 8:
                 continue
-            if all(re.fullmatch(r"\d{1,2}", v) for v in vals) and max(int(v) for v in vals) >= 18:
+            if all(re.fullmatch(r"\d{1,2}", v) for v in vals) and max(int(v) for v in vals) >= 15:
                 num_rows.append(vals)
             elif all(re.fullmatch(r"[1-4]", v) for v in vals):
                 ans_rows.append(vals)
-        for qs, ans in zip(num_rows, ans_rows):
-            if len(qs) != len(ans):
-                continue
-            # number row prints 27..1 while the answer row prints answers for
-            # questions 1..27 (left->right).  Reverse the number list to align.
-            for qn, a in zip(list(reversed(qs)), ans):
-                key[int(qn)] = int(a)
-    return key
+        if num_rows and ans_rows:
+            keys.append(_pair(num_rows, ans_rows))
+    return keys
+
+
+def _pair(num_rows, ans_rows):
+    out = {}
+    for qs, ans in zip(num_rows, ans_rows):
+        if len(qs) != len(ans):
+            continue
+        n = len(ans)
+        for i, a in enumerate(ans):
+            out[n - i] = int(a)
+    return out
 
 
 def parse_answers(lines):
@@ -157,8 +169,7 @@ def parse_passage(lines):
 
 def parse_file(path, exam_id, label, source, year, link, pdf_path=None):
     lines = load(path)
-    answers = parse_answers_from_pdf(pdf_path) if pdf_path else {}
-    answers_list = {k: [answers.get(i + 1) for i in range(len(answers))] for k in (1,)}
+    key_blocks = parse_answers_from_pdf(pdf_path) if pdf_path else []
     sec_starts = [(i, int(m.group(1))) for i, l in enumerate(lines)
                   for m in [re.match(r"^SECTION\s+([123])\b.*This section contains (\d+) questions", l)] if m]
     secs = []
@@ -198,7 +209,8 @@ def parse_file(path, exam_id, label, source, year, link, pdf_path=None):
             texts.append({"id": roman, "fromNo": q1, "toNo": q2, "passage": "\n\n".join(passage), "questions": qs})
 
         # answer assignment
-        ans = per_section(sec_no, answers)
+        kb = key_blocks[sec_no - 1] if len(key_blocks) >= sec_no else {}
+        ans = [kb.get(i) for i in range(1, 40)]
         flat = sc_q + rs_q + [q for t in texts for q in t["questions"]]
         # answers are indexed by question number within section
         for q in flat:

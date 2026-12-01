@@ -18,7 +18,7 @@
        "affected",
        "explained"
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 2,
@@ -29,7 +29,7 @@
        "restrict",
        "allow"
       ],
-      "answer": 3
+      "answer": 4
      },
      {
       "n": 3,
@@ -40,7 +40,7 @@
        "crowd",
        "laboratory"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 4,
@@ -73,7 +73,7 @@
        "While",
        "Whenever"
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 7,
@@ -95,7 +95,7 @@
        "in command",
        "in effect"
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 9,
@@ -106,7 +106,7 @@
        "Appropriate",
        "Classified"
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 10,
@@ -117,7 +117,7 @@
        "identities",
        "appearances"
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 11,
@@ -141,7 +141,7 @@
        "People buy many things, but cannot pay for all of them.",
        "Most people do not have enough money to buy everything they want."
       ],
-      "answer": 3
+      "answer": 4
      },
      {
       "n": 13,
@@ -174,7 +174,7 @@
        "Why do people have a need for beauty? The answer to this question may be found by reading Plato's works.",
        "What is one of the issues discussed in Plato's philosophical writings? How people learn to appreciate beauty."
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 16,
@@ -185,7 +185,7 @@
        "One of the responsibilities of parents is loving their children.",
        "Not all responsible parents provide their children with love."
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 17,
@@ -216,7 +216,7 @@
          "explain the meaning behind a few proverbs",
          "suggest that there are many sources of proverbs"
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 19,
@@ -228,7 +228,7 @@
          "the writer's opinion about human character",
          "an example of a proverb"
         ],
-        "answer": 3
+        "answer": 4
        },
        {
         "n": 20,
@@ -240,7 +240,7 @@
          "the role of the older generation in that society",
          "how that society educates its young"
         ],
-        "answer": 4
+        "answer": 2
        },
        {
         "n": 21,
@@ -264,7 +264,7 @@
          "watch",
          "play with"
         ],
-        "answer": 1
+        "answer": 3
        }
       ]
      },
@@ -296,7 +296,7 @@
          "belong to a growing middle class whose members like to travel",
          "have more money, and better, less expensive transportation is available"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 25,
@@ -308,7 +308,7 @@
          "profits",
          "tourist sites"
         ],
-        "answer": 4
+        "answer": 2
        },
        {
         "n": 26,
@@ -320,7 +320,7 @@
          "simple and peaceful culture",
          "policy regarding tourism"
         ],
-        "answer": 2
+        "answer": 4
        },
        {
         "n": 27,
@@ -350,7 +350,7 @@
        "reservations",
        "observations"
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 2,
@@ -361,7 +361,7 @@
        "organization",
        "attention"
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 3,
@@ -383,7 +383,7 @@
        "exchange",
        "property"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 5,
@@ -405,7 +405,7 @@
        "rapidly",
        "entirely"
       ],
-      "answer": 1
+      "answer": 4
      },
      {
       "n": 7,
@@ -416,7 +416,7 @@
        "coincide",
        "improvise"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 8,
@@ -427,7 +427,7 @@
        "downfall",
        "oversight"
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 9,
@@ -438,7 +438,7 @@
        "repaired",
        "secured"
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 10,
@@ -449,7 +449,7 @@
        "remote",
        "sincere"
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 11,
@@ -460,7 +460,7 @@
        "a random",
        "a thorough"
       ],
-      "answer": 1
+      "answer": 4
      }
     ],
     "restatements": [
@@ -473,7 +473,7 @@
        "The Romans favoured Augustus because he acted peacefully.",
        "Augustus was Rome's greatest emperor because he made peace."
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 13,
@@ -484,7 +484,7 @@
        "Wright was smarter than most of his clients thought he was.",
        "Wright lost many clients even though he was talented."
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 14,
@@ -495,7 +495,7 @@
        "Most of the secret behavior of the extremely rare snow leopard has yet to be studied.",
        "Although the snow leopard is not a rare animal, it is not commonly studied because of its highly secretive behavior."
       ],
-      "answer": 4
+      "answer": 1
      },
      {
       "n": 15,
@@ -506,7 +506,7 @@
        "There is international agreement that certain endangered species, such as the whale, should be protected.",
        "An international agreement has been made which includes whales on the list of endangered species requiring protection."
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 16,
@@ -528,7 +528,7 @@
        "Because the number of aeroplanes available to the military was small, they were not used during World War I.",
        "No one knew how many aeroplanes would be used by the military in World War I or what their role would be."
       ],
-      "answer": 1
+      "answer": 2
      }
     ],
     "texts": [
@@ -548,7 +548,7 @@
          "effect of",
          "definition of"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 19,
@@ -560,7 +560,7 @@
          "are in new places with new people",
          "want to have an exciting experience"
         ],
-        "answer": 3
+        "answer": 1
        },
        {
         "n": 20,
@@ -584,7 +584,7 @@
          "common beliefs about daydreams",
          "explanations for daydreaming"
         ],
-        "answer": 3
+        "answer": 1
        },
        {
         "n": 22,
@@ -596,7 +596,7 @@
          "some beliefs about daydreams which are not true",
          "why certain types of daydreams occur so often"
         ],
-        "answer": 1
+        "answer": 3
        }
       ]
      },
@@ -616,7 +616,7 @@
          "the work of the people responsible for inventing the skyscraper",
          "some of the tallest buildings in the world, in the past and today"
         ],
-        "answer": 3
+        "answer": 1
        },
        {
         "n": 24,
@@ -628,7 +628,7 @@
          "that were as high as medieval church towers",
          "from ancient times that were extremely tall"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 25,
@@ -640,7 +640,7 @@
          "explain why, in the past, the height of a building was limited",
          "show that masonry was once used to solve architectural problems"
         ],
-        "answer": 4
+        "answer": 3
        },
        {
         "n": 26,
@@ -652,7 +652,7 @@
          "inventing the idea of the skyscraper",
          "introducing new materials into the construction industry"
         ],
-        "answer": 2
+        "answer": 1
        },
        {
         "n": 27,
@@ -664,7 +664,7 @@
          "considered a material that could only be used in building tall structures",
          "used in the construction of most of the skyscrapers in New York"
         ],
-        "answer": 1
+        "answer": 2
        }
       ]
      }
@@ -682,7 +682,7 @@
        "frequent",
        "constant"
       ],
-      "answer": 4
+      "answer": 1
      },
      {
       "n": 2,
@@ -693,7 +693,7 @@
        "friendly",
        "attractive"
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 3,
@@ -704,7 +704,7 @@
        "significance",
        "recognition"
       ],
-      "answer": 2
+      "answer": 4
      },
      {
       "n": 4,
@@ -715,7 +715,7 @@
        "spreading",
        "settling"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 5,
@@ -726,7 +726,7 @@
        "among",
        "across"
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 6,
@@ -748,7 +748,7 @@
        "excessively",
        "productively"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 8,
@@ -759,7 +759,7 @@
        "loan",
        "ban"
       ],
-      "answer": 1
+      "answer": 4
      },
      {
       "n": 9,
@@ -816,7 +816,7 @@
        "Superior-quality antiques were not actually found among the articles sold at the auction.",
        "Some articles of high quality were sold at the auction, and all of them were truly antiques."
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 14,
@@ -838,7 +838,7 @@
        "Pain suffered over a long period of time makes life less enjoyable.",
        "Nothing lessens one's enjoyment of life more than pain."
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 16,
@@ -904,7 +904,7 @@
          "building methods used by the Aztecs",
          "how the Aztecs protected themselves against attacks"
         ],
-        "answer": 4
+        "answer": 1
        },
        {
         "n": 21,
@@ -916,7 +916,7 @@
          "as a basis for the Aztec alphabet",
          "before the Aztecs' time"
         ],
-        "answer": 3
+        "answer": 2
        },
        {
         "n": 22,
@@ -948,7 +948,7 @@
          "discuss the evidence which supports modern theories about dinosaurs",
          "show that ideas about dinosaurs have changed greatly over the last twenty years"
         ],
-        "answer": 3
+        "answer": 4
        },
        {
         "n": 24,
@@ -960,7 +960,7 @@
          "It was written by someone who has not researched dinosaurs.",
          "Dinosaurs were already extinct 78 million years ago."
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 25,
@@ -972,7 +972,7 @@
          "way they sense danger",
          "environment in which they live"
         ],
-        "answer": 4
+        "answer": 2
        },
        {
         "n": 26,
@@ -984,7 +984,7 @@
          "were intelligent and traveled in groups",
          "protected themselves in the same way wolves do today"
         ],
-        "answer": 2
+        "answer": 3
        },
        {
         "n": 27,
@@ -996,7 +996,7 @@
          "they managed to absorb enough heat from the sun",
          "they were probably warm-blooded 30 1 2 3 4 ____ 30 1 2 3 4 ____ 30 1 2 3 4 I.D. No. ____ B ____ מס' זיהוי 29 1 2 3 4 ____ 29 1 2 3 4 ____ 29 1 2 3 4 A A A A A A A A ____ 28 1 2 3 4 ____ 28 1 2 3 4 ____ 28 1 2 3 4 B B B B B B B B ____ 27 1 2 3 4 ____ 27 1 2 3 4 ____ 27 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ____ 26 1 2 3 4 ____ 26 1 2 3 4 ____ 26 1 2 3 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 ____ 25 1 2 3 4 ____ 25 1 2 3 4 ____ 25 1 2 3 4 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 ____ 24 1 2 3 4 ____ 24 1 2 3 4 ____ 24 1 2 3 4 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 ____ 23 1 2 3 4 ____ 23 1 2 3 4 ____ 23 1 2 3 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 ____ 21 1 2 3 4 ____ 21 1 2 3 4 ____ 21 1 2 3 4 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 ____ 20 1 2 3 4 ____ 20 1 2 3 4 ____ 20 1 2 3 4 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 ____ 19 1 2 3 4 ____ 19 1 2 3 4 ____ 19 1 2 3 4 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 ____ 18 1 2 3 4 ____ 18 1 2 3 4 ____ 18 1 2 3 4 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 ____ 17 1 2 3 4 ____ 17 1 2 3 4 ____ 17 1 2 3 4 16 1 2 3 4 ____ 16 1 2 3 4 ____ 16 1 2 3 4 15 1 2 3 4 ____ 15 1 2 3 4 ____ 15 1 2 3 4 14 1 2 3 4 ____ 14 1 2 3 4 ____ 14 1 2 3 4 13 1 2 3 4 ____ 13 1 2 3 4 ____ 13 1 2 3 4 12 1 2 3 4 ____ 12 1 2 3 4 ____ 12 1 2 3 4 11 1 2 3 4 ____ 11 1 2 3 4 ____ 11 1 2 3 4 10 1 2 3 4 ____ 10 1 2 3 4 ____ 10 1 2 3 4 DATE תאריךLANGUAGE שפה ____ 9 1 2 3 4 ____ 9 1 2 3 4 ____ 9 1 2 3 4 8 1 2 3 4 ____ 8 1 2 3 4 ____ 8 1 2 3 4 7 1 2 3 4 ____ 7 1 2 3 4 ____ 7 1 2 3 4 מס' חוברת 6 1 2 3 4 ____ 6 1 2 3 4 ____ 6 1 2 3 4 SECTION 6 פרק SECTION 7 פרק SECTION 8 פרק (מרכז ארצי לבחינות ולהערכה )ע\"ר ____ 5 1 2 3 4 ____ 5 1 2 3 4 ____ 5 1 2 3 4 D NATIONAL INSTITUTE FOR TESTING & EVALUATIONاﳌﺮﻛـﺰ اﻟﻘﻄـﺮي ﻟﻼﻣﺘﺤـﺎﻧﺎت واﻟﺘّﻘﻴﻴـﻢ ____ 4 1 2 3 4 ____ 4 1 2 3 4 ____ 4 1 2 3 4 BOOKLET No. 3 1 2 3 4 ____ 3 1 2 3 4 ____ 3 1 2 3 4 מ י ס ו ד ן ש ל ה א ו נ י ב ר ס י ט א ו ת ב י ש ר א ל ____ 2 1 2 3 4 ____ 2 1 2 3 4 ____ 2 1 2 3 4 DO NOT WRITE BELOW THIS LINE אין לסמן מתחת לקו זה 1 1 2 3 4 ____ 1 1 2 3 4 ____ 1 1 2 3 4 כתובת 30 1 2 3 4 ____ 30 1 2 3 4 ____ 30 1 2 3 4 ____ 30 1 2 3 4 ____ 30 1 2 3 4 29 1 2 3 4 ____ 29 1 2 3 4 ____ 29 1 2 3 4 ____ 29 1 2 3 4 ____ 29 1 2 3 4 28 1 2 3 4 ____ 28 1 2 3 4 ____ 28 1 2 3 4 ____ 28 1 2 3 4 ____ 28 1 2 3 4 27 1 2 3 4 ____ 27 1 2 3 4 ____ 27 1 2 3 4 ____ 27 1 2 3 4 ____ 27 1 2 3 4 26 1 2 3 4 ____ 26 1 2 3 4 ____ 26 1 2 3 4 ____ 26 1 2 3 4 ____ 26 1 2 3 4 25 1 2 3 4 ____ 25 1 2 3 4 ____ 25 1 2 3 4 ____ 25 1 2 3 4 ____ 25 1 2 3 4 24 1 2 3 4 ____ 24 1 2 3 4 ____ 24 1 2 3 4 ____ 24 1 2 3 4 ____ 24 1 2 3 4 23 1 2 3 4 ____ 23 1 2 3 4 ____ 23 1 2 3 4 ____ 23 1 2 3 4 ____ 23 1 2 3 4 22 1 2 3 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 C 21 21 21 21 21 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 20 1 2 3 4 ____ 20 1 2 3 4 ____ 20 1 2 3 4 ____ 20 1 2 3 4 ____ 20 1 2 3 4 19 1 2 3 4 ____ 19 1 2 3 4 ____ 19 1 2 3 4 ____ 19 1 2 3 4 ____ 19 1 2 3 4 18 1 2 3 4 ____ 18 1 2 3 4 ____ 18 1 2 3 4 ____ 18 1 2 3 4 ____ 18 1 2 3 4 17 1 2 3 4 ____ 17 1 2 3 4 ____ 17 1 2 3 4 ____ 17 1 2 3 4 ____ 17 1 2 3 4 16 1 2 3 4 ____ 16 1 2 3 4 ____ 16 1 2 3 4 ____ 16 1 2 3 4 ____ 16 1 2 3 4 15 1 2 3 4 ____ 15 1 2 3 4 ____ 15 1 2 3 4 ____ 15 1 2 3 4 ____ 15 1 2 3 4 ADDRESS 14 1 2 3 4 ____ 14 1 2 3 4 ____ 14 1 2 3 4 ____ 14 1 2 3 4 ____ 14 1 2 3 4 13 1 2 3 4 ____ 13 1 2 3 4 ____ 13 1 2 3 4 ____ 13 1 2 3 4 ____ 13 1 2 3 4 12 1 2 3 4 ____ 12 1 2 3 4 ____ 12 1 2 3 4 ____ 12 1 2 3 4 ____ 12 1 2 3 4 11 1 2 3 4 ____ 11 1 2 3 4 ____ 11 1 2 3 4 ____ 11 1 2 3 4 ____ 11 1 2 3 4 ** 10 1 2 3 4 ____ 10 1 2 3 4 ____ 10 1 2 3 4 ____ 10 1 2 3 4 ____ 10 1 2 3 4 * 9 1 2 3 4 ____ 9 1 2 3 4 ____ 9 1 2 3 4 ____ 9 1 2 3 4 ____ 9 1 2 3 4 QUESTIONS ____ 8 1 2 3 4 ____ 8 1 2 3 4 ____ 8 1 2 3 4 ____ 8 1 2 3 4 ____ 8 1 2 3 4 שאלות לדוגמה SAMPLE 7 1 2 3 4 ____ 7 1 2 3 4 ____ 7 1 2 3 4 ____ 7 1 2 3 4 ____ 7 1 2 3 4 6 1 2 3 4 ____ 6 1 2 3 4 ____ 6 1 2 3 4 ____ 6 1 2 3 4 ____ 6 1 2 3 4 SECTION 1 פרק SECTION 2 פרק SECTION 3 פרק ____ SECTION 4 פרק SECTION 5 פרק 5 1 2 3 4 ____ 5 1 2 3 4 ____ 5 1 2 3 4 ____ 5 1 2 3 4 ____ 5 1 2 3 4 4 1 2 3 4 ____ 4 1 2 3 4 ____ 4 1 2 3 4 ____ 4 1 2 3 4 ____ 4 1 2 3 4 3 1 2 3 4 ____ 3 1 2 3 4 ____ 3 1 2 3 4 ____ 3 1 2 3 4 ____ 3 1 2 3 4 2 1 2 3 4 ____ 2 1 2 3 4 ____ 2 1 2 3 4 ____ 2 1 2 3 4 ____ 2 1 2 3 4 START HERE התחל כאן ____ 1 1 2 3 4 ____ 1 1 2 3 4 ____ 1 1 2 3 4 ____ 1 1 2 3 4 ____ 1 1 2 3 4 FOR OFFICE USE לשימוש משרדי מפתח תשובות נכונות SECTION 1 פרק מספר 27 26 25 24 23 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 השאלה1 התשובה 1 4 2 4 3 3 3 2 4 2 1 1 1 4 3 4 1 2 1 2 2 3 4 2 1 4 הנכונה3 SECTION 2 פרק מספר 27 26 25 24 23 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 השאלה1 התשובה 2 1 3 4 1 3 1 4 1 4 2 3 1 1 2 2 4 3 2 2 1 4 4 1 2 2 הנכונה3 SECTION 3 פרק מספר 27 26 25 24 23 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 השאלה1 התשובה 4 3 2 2 4 1 2 1 3 1 1 3 3 4 2 3 1 1 3 4 3 1 3 1 4 2 הנכונה1 להתנסות עצמית1AM חישוב אומדן לציון בחינה חישוב ציון גלם כל תשובה נכונה מזכה אתכם בנקודה. כדי לחשב את ציון הגלם, עליכם לסכם את הנקודות שצברתם בכל אחד מהפרקים .הנכללים בבחינה חישוב הציון בבחינה לכל ציון גלם מותאם ציון בסולם אחיד, שאינו מושפע מהנוסח או מהמועדים המסוימים של הבחינה. תוכלו להגיע לאומדן טבלת מעבר מציון גלם לאומדן הציון בבחינה אומדן הציון ____ ציון ____ אומדן הציון ____ ציון ____ אומדן הציון ____ ציון בבחינה ____ גלם ____ בבחינה ____ גלם ____ בבחינה ____ גלם 217 ____ 60 ____ 181 ____ 30 ____ 150 ____ 0 218 ____ 61 ____ 182 ____ 31 ____ 151 ____ 1 219 ____ 62 ____ 183 ____ 32 ____ 152 ____ 2 221 ____ 63 ____ 185 ____ 33 ____ 153 ____ 3 222 ____ 64 ____ 186 ____ 34 ____ 154 ____ 4 223 ____ 65 ____ 187 ____ 35 ____ 155 ____ 5 224 ____ 66 ____ 188 ____ 36 ____ 156 ____ 6 225 ____ 67 ____ 190 ____ 37 ____ 157 ____ 7 227 ____ 68 ____ 191 ____ 38 ____ 158 ____ 8 228 ____ 69 ____ 192 ____ 39 ____ 159 ____ 9 229 ____ 70 ____ 193 ____ 40 ____ 160 ____ 10 231 ____ 71 ____ 194 ____ 41 ____ 161 ____ 11 233 ____ 72 ____ 195 ____ 42 ____ 162 ____ 12 235 ____ 73 ____ 197 ____ 43 ____ 163 ____ 13 237 ____ 74 ____ 198 ____ 44 ____ 164 ____ 14 239 ____ 75 ____ 199 ____ 45 ____ 165 ____ 15 241 ____ 76 ____ 200 ____ 46 ____ 166 ____ 16 242 ____ 77 ____ 202 ____ 47 ____ 167 ____ 17 244 ____ 78 ____ 203 ____ 48 ____ 168 ____ 18 246 ____ 79 ____ 204 ____ 49 ____ 169 ____ 19 248 ____ 80 ____ 205 ____ 50 ____ 170 ____ 20 250 ____ 81 ____ 206 ____ 51 ____ 171 ____ 21 207 ____ 52 ____ 172 ____ 22 209 ____ 53 ____ 173 ____ 23 210 ____ 54 ____ 174 ____ 24 211 ____ 55 ____ 176 ____ 25 212 ____ 56 ____ 177 ____ 26 213 ____ 57 ____ 178 ____ 27 215 ____ 58 ____ 179 ____ 28 216 ____ 59 ____ 180 ____ 29 התפלגות ציוני הנבחנים ידי תיאור התפלגות ציוני כלל הנבחנים. בטבלה-הטבלה שלהלן תסייע לכם להבין את משמעות האומדן אליו הגעתם, על קטגוריות של טווחי ציונים. לגבי כל טווח מוצג אחוז הנבחנים שציונם נמצא מתחתיו, בתוכו ומעליו. לדוגמה, מי17 מוצגות מהנבחנים8%- מהנבחנים קיבלו ציון מתחת לטווח זה, כ55%-. כ214-210 , נמצא בטווח הציונים212 שציונו בבחינה הוא . מהנבחנים קיבלו ציון מעל טווח זה37%-קיבלו ציון בטווח זה, וכ אחוזי נבחנים בטווחי הציון בבחינת אמי\"ר אחוז הנבחנים שציונם נמצא מעל בטווח מתחת טווח ציונים לטווח לטווח 97 3 0 169 - 150 93 4 3 174 - 170 88 5 7 179 - 175 83 5 12 184 - 180 76 7 17 189 - 185 69 7 24 194 - 190 62 7 31 199 - 195 54 8 38 204 - 200 45 9 46 209 - 205 37 8 55 214 - 210 29 8 63 219 - 215 22 7 71 224 - 220 15 7 78 229 - 225 9 6 85 234 - 230 5 4 91 239 - 235 2 3 95 244 - 240 0 2 98 250 - 245 . החלוקה לקטגוריות נעשתה לשם ההדגמה בלבד; אין חלוקה זו משקפת מדיניות קבלה של מוסד כלשהו:הערה"
         ],
-        "answer": 1
+        "answer": 4
        }
       ]
      }
@@ -1023,7 +1023,7 @@
        "center",
        "season"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 2,
@@ -1045,7 +1045,7 @@
        "straight",
        "healthy"
       ],
-      "answer": 2
+      "answer": 4
      },
      {
       "n": 4,
@@ -1056,7 +1056,7 @@
        "because",
        "until"
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 5,
@@ -1067,7 +1067,7 @@
        "recent",
        "complex"
       ],
-      "answer": 4
+      "answer": 2
      },
      {
       "n": 6,
@@ -1078,7 +1078,7 @@
        "approval",
        "reform"
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 7,
@@ -1089,7 +1089,7 @@
        "disenchantment with",
        "certification of"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 8,
@@ -1111,7 +1111,7 @@
        "regularly",
        "permanently"
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 10,
@@ -1122,7 +1122,7 @@
        "amassing",
        "invoking"
       ],
-      "answer": 4
+      "answer": 1
      },
      {
       "n": 11,
@@ -1146,7 +1146,7 @@
        "There are so many different dialects of Chinese that even people who can speak to each other cannot read or write each other's dialect.",
        "Chinese people who speak different dialects are able to communicate with each other only through written language."
       ],
-      "answer": 1
+      "answer": 4
      },
      {
       "n": 13,
@@ -1157,7 +1157,7 @@
        "While there are many violations of civil law during peacetime, they are more frequent during a war.",
        "Because upholding the law is so important in wartime, those who disobey it are punished."
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 14,
@@ -1168,7 +1168,7 @@
        "The biblical town of Hammat, after it was rebuilt 200 meters below sea level, was called Tiberias.",
        "The ruins of the biblical town of Hammat lie about 200 meters above Tiberias."
       ],
-      "answer": 4
+      "answer": 2
      },
      {
       "n": 15,
@@ -1179,7 +1179,7 @@
        "Since old age cannot be avoided, it is sad that most people think of it as a time to be feared rather than looked forward to.",
        "If people realized how enjoyable old age can be, they would not be so worried about getting old."
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 16,
@@ -1190,7 +1190,7 @@
        "If a pathogen like the Ebola virus is transmitted in the usual way, it will probably not remain in its natural habitat but will multiply rapidly in other areas.",
        "The natural habitat of the Ebola virus is unlikely to change or expand unless the virus's mode of transmission becomes more like that of other pathogens."
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 17,
@@ -1201,7 +1201,7 @@
        "Although leaders of other Communist countries warned Tito that he would not be able to rule effectively without using terror and propaganda, he decided to stop using them and, as a result, became more popular.",
        "Tito became Yugoslavia's most popular leader by refusing to employ terror and propaganda; in doing so, he ignored the example of other Communist leaders, who used these methods to attain power."
       ],
-      "answer": 4
+      "answer": 1
      }
     ],
     "texts": [
@@ -1221,7 +1221,7 @@
          "the dumping and burying of garbage in landfills",
          "studies on the garbage produced at the University of Arizona"
         ],
-        "answer": 3
+        "answer": 2
        },
        {
         "n": 19,
@@ -1233,7 +1233,7 @@
          "different types of garbage found in landfills",
          "common beliefs about the content of landfills"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 20,
@@ -1245,7 +1245,7 @@
          "the research described in the first paragraph is important",
          "scientists know what makes up 90 percent of the content of landfills"
         ],
-        "answer": 4
+        "answer": 2
        },
        {
         "n": 21,
@@ -1257,7 +1257,7 @@
          "more than half of the garbage in landfills is paper and food",
          "most of the food people buy is wasted"
         ],
-        "answer": 4
+        "answer": 3
        },
        {
         "n": 22,
@@ -1269,7 +1269,7 @@
          "argue that more money should be spent on studying garbage",
          "show how billions of dollars have been saved as a result of studying garbage"
         ],
-        "answer": 3
+        "answer": 1
        }
       ]
      },
@@ -1289,7 +1289,7 @@
          "cult members with other harmless eccentrics",
          "the media coverage given to different cults"
         ],
-        "answer": 2
+        "answer": 1
        },
        {
         "n": 24,
@@ -1301,7 +1301,7 @@
          "using psychological pressure",
          "engaging in illegal activities"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 25,
@@ -1313,7 +1313,7 @@
          "they have been subjected to psychological pressures",
          "the outside world is unwilling to accept their beliefs"
         ],
-        "answer": 1
+        "answer": 3
        },
        {
         "n": 26,
@@ -1325,7 +1325,7 @@
          "hiring specialists to forcibly remove children",
          "joining a cult and giving up one's possessions"
         ],
-        "answer": 4
+        "answer": 3
        },
        {
         "n": 27,
@@ -1337,7 +1337,7 @@
          "Cults and Religion in Modern Times",
          "Cults: Their Dangers and Attractions"
         ],
-        "answer": 2
+        "answer": 4
        }
       ]
      }
@@ -1355,7 +1355,7 @@
        "condition",
        "statistic"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 2,
@@ -1388,7 +1388,7 @@
        "fewer",
        "similar"
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 5,
@@ -1410,7 +1410,7 @@
        "distinction",
        "assumption"
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 7,
@@ -1421,7 +1421,7 @@
        "flourishing",
        "confessing"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 8,
@@ -1432,7 +1432,7 @@
        "rotated by",
        "attributed to"
       ],
-      "answer": 1
+      "answer": 4
      },
      {
       "n": 9,
@@ -1454,7 +1454,7 @@
        "anxious",
        "generous"
       ],
-      "answer": 4
+      "answer": 1
      },
      {
       "n": 11,
@@ -1465,7 +1465,7 @@
        "destinies",
        "adversaries"
       ],
-      "answer": 1
+      "answer": 2
      }
     ],
     "restatements": [
@@ -1478,7 +1478,7 @@
        "The most responsible women in ancient agricultural societies were the women who farmed.",
        "Women have always worked in farming, especially in ancient agricultural societies."
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 13,
@@ -1489,7 +1489,7 @@
        "Most of what was written about Thoreau was only published forty-four years after his death.",
        "Thoreau died at the age of forty-four, never having seen any of his work published."
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 14,
@@ -1500,7 +1500,7 @@
        "Although the Social Democratic Party was part of the government in Austria for fifty years, it was the biggest party for only four years.",
        "The Social Democratic Party joined the Austrian government fifty years ago, but left after four years."
       ],
-      "answer": 4
+      "answer": 2
      },
      {
       "n": 15,
@@ -1511,7 +1511,7 @@
        "In the 1970s, Saudi Arabia doubled the size of its imports but did not have sufficient revenue from petroleum sales to pay for them.",
        "Saudi Arabia had been spending more than twice its annual revenue on imports until petroleum sales in the country began to increase in the 1970s."
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 16,
@@ -1522,7 +1522,7 @@
        "Some Americans think that no outside influences can affect the American economy.",
        "Some people in America believe that their country's economy should be more open to the outside world."
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 17,
@@ -1533,7 +1533,7 @@
        "The fact that India was divided politically and militarily made Britain's domination of the country easier.",
        "India only became independent politically and militarily after Britain's domination of the country ended."
       ],
-      "answer": 4
+      "answer": 3
      }
     ],
     "texts": [
@@ -1553,7 +1553,7 @@
          "lying to children is sometimes necessary",
          "their children are as innocent as the children in fairy tales"
         ],
-        "answer": 3
+        "answer": 4
        },
        {
         "n": 19,
@@ -1565,7 +1565,7 @@
          "should be punished when they lie",
          "understand the difference between a lie and a story"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 20,
@@ -1577,7 +1577,7 @@
          "why twelve-year-olds lie",
          "lying which hurts people's feelings"
         ],
-        "answer": 4
+        "answer": 1
        },
        {
         "n": 21,
@@ -1601,7 +1601,7 @@
          "Why Lying Can Be Harmful",
          "Trust and Lying"
         ],
-        "answer": 3
+        "answer": 2
        }
       ]
      },
@@ -1621,7 +1621,7 @@
          "discuss a recently discovered Impressionist painter",
          "describe a recent Impressionist exhibition in Paris"
         ],
-        "answer": 2
+        "answer": 3
        },
        {
         "n": 24,
@@ -1633,7 +1633,7 @@
          "critics like to study and discuss Impressionism",
          "there seems to be nothing new to say about Impressionism"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 25,
@@ -1645,7 +1645,7 @@
          "why the Caillebotte exhibit in Paris is interesting",
          "why Caillebotte's paintings are not as good as those of other Impressionists"
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 26,
@@ -1657,7 +1657,7 @@
          "It was painted by Caillebotte.",
          "It portrays the stiff Parisian bourgeoisie of the 1870s."
         ],
-        "answer": 4
+        "answer": 1
        },
        {
         "n": 27,
@@ -1669,7 +1669,7 @@
          "he was able to help his Impressionist colleagues",
          "he was not recognized as a great artist during his lifetime"
         ],
-        "answer": 2
+        "answer": 4
        }
       ]
      }
@@ -1698,7 +1698,7 @@
        "efforts",
        "positions"
       ],
-      "answer": 3
+      "answer": 4
      },
      {
       "n": 3,
@@ -1709,7 +1709,7 @@
        "permission",
        "pressure"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 4,
@@ -1720,7 +1720,7 @@
        "demonstrate",
        "disregard"
       ],
-      "answer": 4
+      "answer": 1
      },
      {
       "n": 5,
@@ -1731,7 +1731,7 @@
        "broad",
        "extinct"
       ],
-      "answer": 4
+      "answer": 2
      },
      {
       "n": 6,
@@ -1742,7 +1742,7 @@
        "intervened in",
        "applied for"
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 7,
@@ -1753,7 +1753,7 @@
        "exhibition",
        "conquest"
       ],
-      "answer": 2
+      "answer": 4
      },
      {
       "n": 8,
@@ -1764,7 +1764,7 @@
        "ungrateful",
        "unfounded"
       ],
-      "answer": 1
+      "answer": 4
      },
      {
       "n": 9,
@@ -1775,7 +1775,7 @@
        "outdoing",
        "donating"
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 10,
@@ -1786,7 +1786,7 @@
        "erected",
        "expelled"
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 11,
@@ -1797,7 +1797,7 @@
        "impulse",
        "acclaim"
       ],
-      "answer": 1
+      "answer": 4
      }
     ],
     "restatements": [
@@ -1810,7 +1810,7 @@
        "Many countries in the world have oil deposits in their deserts, but Saudi Arabia is the richest of them.",
        "Since its oil deposits have made it so rich, Saudi Arabia has been able to take advantage of its deserts."
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 13,
@@ -1821,7 +1821,7 @@
        "Bertrand Russell presented his ideas to the scientists who convened in 1954 to discuss nuclear disarmament.",
        "Scientists who held a meeting in 1954 to discuss nuclear disarmament adopted many of Bertrand Russell's suggestions."
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 14,
@@ -1843,7 +1843,7 @@
        "The higher the temperature, the more intense the electromagnetic energy in the form of infrared radiation emitted by clouds and by water and land surfaces.",
        "When the temperature is high, the intense electromagnetic energy emitted by clouds and by water and land surfaces turns into infrared radiation."
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 16,
@@ -1854,7 +1854,7 @@
        "Before he travelled the great distance from Europe to Cathay in the New World, Columbus had little idea of what to expect during the voyage.",
        "It took Columbus less time to travel from Europe to Cathay than he had estimated it would take before his voyage began."
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 17,
@@ -1865,7 +1865,7 @@
        "The subjects that America's writers and poets chose to write about reflected their belief that the country's moral standards had declined following World War I.",
        "Many disillusioned American writers and poets chose to live abroad in the postWorld War I period and consequently had less influence on their country's moral standards."
       ],
-      "answer": 4
+      "answer": 1
      }
     ],
     "texts": [
@@ -1885,7 +1885,7 @@
          "describe different types of seahorses",
          "discuss one way in which seahorses are unusual"
         ],
-        "answer": 3
+        "answer": 4
        },
        {
         "n": 19,
@@ -1897,7 +1897,7 @@
          "the head",
          "the horse"
         ],
-        "answer": 1
+        "answer": 3
        },
        {
         "n": 20,
@@ -1909,7 +1909,7 @@
          "both male and female seahorses can become pregnant and give birth",
          "it is difficult to compare seahorses to other animals"
         ],
-        "answer": 4
+        "answer": 1
        },
        {
         "n": 21,
@@ -1921,7 +1921,7 @@
          "They become pregnant.",
          "They provide food for their young."
         ],
-        "answer": 4
+        "answer": 2
        },
        {
         "n": 22,
@@ -1933,7 +1933,7 @@
          "the roles of male and female seahorses",
          "seahorse embryos and human babies"
         ],
-        "answer": 3
+        "answer": 1
        }
       ]
      },
@@ -1953,7 +1953,7 @@
          "describe the types of people who shave",
          "discuss shaving in the past and present"
         ],
-        "answer": 2
+        "answer": 4
        },
        {
         "n": 24,
@@ -1965,7 +1965,7 @@
          "whether or not women prefer men who are clean-shaven",
          "why men shave and how much time they spend shaving"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 25,
@@ -1977,7 +1977,7 @@
          "bought by men",
          "used without soap or water"
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 26,
@@ -1989,7 +1989,7 @@
          "having a beard could be a disadvantage to a man in battle",
          "the best warriors in ancient times had beards and long hair"
         ],
-        "answer": 4
+        "answer": 3
        },
        {
         "n": 27,
@@ -2039,7 +2039,7 @@
        "resource",
        "debate"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 3,
@@ -2050,7 +2050,7 @@
        "peacefully",
        "affordably"
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 4,
@@ -2072,7 +2072,7 @@
        "burden",
        "income"
       ],
-      "answer": 3
+      "answer": 4
      },
      {
       "n": 6,
@@ -2083,7 +2083,7 @@
        "lapse",
        "core"
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 7,
@@ -2116,7 +2116,7 @@
        "however",
        "therefore"
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 10,
@@ -2127,7 +2127,7 @@
        "apprehends",
        "initiates"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 11,
@@ -2138,7 +2138,7 @@
        "obstructed",
        "scattered"
       ],
-      "answer": 2
+      "answer": 4
      }
     ],
     "restatements": [
@@ -2151,7 +2151,7 @@
        "The architectural plans for George Washington's home were unique.",
        "George Washington hired the best architects to plan his home."
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 13,
@@ -2173,7 +2173,7 @@
        "Although the country's economy is strong, more than twelve percent of the population of New Zealand has to work in agriculture.",
        "Because of the state of the economy, twelve percent of New Zealand's agricultural workforce is no longer employed."
       ],
-      "answer": 4
+      "answer": 1
      },
      {
       "n": 15,
@@ -2184,7 +2184,7 @@
        "Freud's theories of the mind are still accepted only because science has not been able to offer a more convincing alternative, according to some well-known neuroscientists.",
        "Some prominent neuroscientists continue to believe in Freudian theories because they do not think there is any conflict between Freud's explanations of the psyche and their own."
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 16,
@@ -2195,7 +2195,7 @@
        "While acid rain is mistakenly thought to be a twentieth-century phenomenon, it was actually common even in the nineteenth century.",
        "The term \"acid rain\" was first used in the nineteenth century to describe polluted rain; the problem did not begin in the twentieth century, as many people believe."
       ],
-      "answer": 3
+      "answer": 4
      },
      {
       "n": 17,
@@ -2206,7 +2206,7 @@
        "The appeal of George Herbert's poems stems from the religious beliefs that they express.",
        "It is not necessary to share George Herbert's beliefs in order to enjoy his religious poems."
       ],
-      "answer": 1
+      "answer": 4
      }
     ],
     "texts": [
@@ -2238,7 +2238,7 @@
          "discuss Cavell's training in London",
          "explain why Cavell went to the Berkendael Institute"
         ],
-        "answer": 4
+        "answer": 1
        },
        {
         "n": 20,
@@ -2250,7 +2250,7 @@
          "decided to arrest Cavell for collaborating",
          "guessed that Cavell was helping British, French and Belgian soldiers"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 21,
@@ -2262,7 +2262,7 @@
          "Cavell's full confession",
          "Cavell's death by firing squad"
         ],
-        "answer": 3
+        "answer": 1
        },
        {
         "n": 22,
@@ -2274,7 +2274,7 @@
          "Nursing in German-Occupied Belgium",
          "Edith Cavell: A Heroic Nurse"
         ],
-        "answer": 3
+        "answer": 4
        }
       ]
      },
@@ -2294,7 +2294,7 @@
          "discuss the problem of overcrowded modern highways and propose a possible solution",
          "discuss the use of computers to improve highway safety in urban areas"
         ],
-        "answer": 1
+        "answer": 3
        },
        {
         "n": 24,
@@ -2306,7 +2306,7 @@
          "problematic in",
          "merging with"
         ],
-        "answer": 2
+        "answer": 1
        },
        {
         "n": 25,
@@ -2318,7 +2318,7 @@
          "how existing roadways can be used more efficiently",
          "why building new roads is not a good solution for traffic problems"
         ],
-        "answer": 2
+        "answer": 4
        },
        {
         "n": 26,
@@ -2330,7 +2330,7 @@
          "discuss some advantages of building automated highways",
          "compare average speeds on automated and conventional highways"
         ],
-        "answer": 1
+        "answer": 3
        },
        {
         "n": 27,
@@ -2342,7 +2342,7 @@
          "vehicles per hour",
          "potential collisions"
         ],
-        "answer": 1
+        "answer": 3
        }
       ]
      }
@@ -2382,7 +2382,7 @@
        "played",
        "erased"
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 4,
@@ -2393,7 +2393,7 @@
        "assumption",
        "subject"
       ],
-      "answer": 2
+      "answer": 4
      },
      {
       "n": 5,
@@ -2404,7 +2404,7 @@
        "revise",
        "simplify"
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 6,
@@ -2437,7 +2437,7 @@
        "overcome",
        "undergo"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 9,
@@ -2459,7 +2459,7 @@
        "peddler",
        "janitor"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 11,
@@ -2470,7 +2470,7 @@
        "guarantees",
        "frequencies"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 12,
@@ -2481,7 +2481,7 @@
        "reproduced by",
        "destined for"
       ],
-      "answer": 3
+      "answer": 4
      }
     ],
     "restatements": [
@@ -2494,7 +2494,7 @@
        "Danish is not the traditional language of Greenland, which only recently became part of Denmark.",
        "Although Greenland is part of Denmark, most of the people there refuse to speak Danish."
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 14,
@@ -2505,7 +2505,7 @@
        "There was nothing in the world that Thomas Aquinas wished for more than a close friend.",
        "As Thomas Aquinas once wrote, true friends are very difficult to find."
       ],
-      "answer": 4
+      "answer": 1
      },
      {
       "n": 15,
@@ -2516,7 +2516,7 @@
        "Macular degeneration is one form of adult blindness.",
        "Macular degeneration is thought to be a cause of adult blindness."
       ],
-      "answer": 4
+      "answer": 1
      },
      {
       "n": 16,
@@ -2527,7 +2527,7 @@
        "Due to the fact that many of its routes are unprofitable, the French railway company is now crippled by a debt of 34 million dollars.",
        "Although it has some unprofitable routes and a 34-million-dollar debt, the French railway company will continue to provide service."
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 17,
@@ -2538,7 +2538,7 @@
        "Roman soldiers were highly skilled builders of walls, forts, roads and aqueducts as well as outstanding fighters.",
        "When the Roman armies were not needed for fighting, they helped to build excellent walls, forts, roads and aqueducts."
       ],
-      "answer": 1
+      "answer": 3
      },
      {
       "n": 18,
@@ -2549,7 +2549,7 @@
        "Unfortunately, it is common for debaters to ridicule their opponents' views rather than present reasonable and polite arguments.",
        "In a public debate, a speaker may try to show the weakness of his opponent's arguments by disparaging them rather than by refuting them."
       ],
-      "answer": 4
+      "answer": 2
      },
      {
       "n": 19,
@@ -2580,7 +2580,7 @@
          "a building with an unusual problem",
          "how to build a tower"
         ],
-        "answer": 1
+        "answer": 3
        },
        {
         "n": 21,
@@ -2592,7 +2592,7 @@
          "complete",
          "tilt"
         ],
-        "answer": 3
+        "answer": 4
        },
        {
         "n": 22,
@@ -2604,7 +2604,7 @@
          "where the tower is found",
          "how heavy the tower is"
         ],
-        "answer": 3
+        "answer": 2
        },
        {
         "n": 23,
@@ -2628,7 +2628,7 @@
          "engineers pulled the tower back a little",
          "the tower started to lean even more"
         ],
-        "answer": 2
+        "answer": 3
        }
       ]
      },
@@ -2648,7 +2648,7 @@
          "differentiate between lemming behavior before and after population explosions",
          "illustrate the long-term effects of lemming mass suicide"
         ],
-        "answer": 2
+        "answer": 1
        },
        {
         "n": 26,
@@ -2660,7 +2660,7 @@
          "explain why lemmings fall to their deaths",
          "describe the migration routes of lemmings"
         ],
-        "answer": 1
+        "answer": 3
        },
        {
         "n": 27,
@@ -2672,7 +2672,7 @@
          "make the lemming population prone to overcrowding",
          "are responsible for drastic increases in the lemming population"
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 28,
@@ -2684,7 +2684,7 @@
          "disproved a popular misconception",
          "made several films about lemmings"
         ],
-        "answer": 3
+        "answer": 2
        },
        {
         "n": 29,
@@ -2696,7 +2696,7 @@
          "The Mundane Life of the Lemming",
          "Suicidal Behavior in the Wild"
         ],
-        "answer": 3
+        "answer": 1
        }
       ]
      }
@@ -2725,7 +2725,7 @@
        "rings",
        "lights"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 3,
@@ -2747,7 +2747,7 @@
        "reached for",
        "worked with"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 5,
@@ -2758,7 +2758,7 @@
        "odor",
        "acclaim"
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 6,
@@ -2769,7 +2769,7 @@
        "obedience to",
        "prohibition of"
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 7,
@@ -2780,7 +2780,7 @@
        "tempted",
        "distracted"
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 8,
@@ -2791,7 +2791,7 @@
        "resistance to",
        "reputation for"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 9,
@@ -2813,7 +2813,7 @@
        "rebellious",
        "uneasy"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 11,
@@ -2824,7 +2824,7 @@
        "throughout",
        "within"
       ],
-      "answer": 2
+      "answer": 4
      },
      {
       "n": 12,
@@ -2835,7 +2835,7 @@
        "define",
        "contract"
       ],
-      "answer": 3
+      "answer": 4
      }
     ],
     "restatements": [
@@ -2859,7 +2859,7 @@
        "Thomas Jefferson believed that good luck is the result of hard work.",
        "Thomas Jefferson lived in hard times and was always glad to find work."
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 15,
@@ -2881,7 +2881,7 @@
        "Although Pablo Picasso tried sculpting, drawing, ceramics and printmaking, he was most successful at painting.",
        "Pablo Picasso created sculptures, drawings, prints and ceramics in addition to paintings, for which he is most famous."
       ],
-      "answer": 3
+      "answer": 4
      },
      {
       "n": 17,
@@ -2903,7 +2903,7 @@
        "Legal adoptions began in ancient Greece and Rome to make it possible for a person without sons to pass on his estate in its entirety.",
        "In ancient Greece and Rome, even before the practice of adoption became legal, any male citizen could serve the function of an heir."
       ],
-      "answer": 4
+      "answer": 3
      },
      {
       "n": 19,
@@ -2914,7 +2914,7 @@
        "It is believed that the eleven distinct vocalizations made by giant pandas are attempts to communicate attitudes and moods.",
        "By combining eleven simple sounds, the giant panda can express complex emotions."
       ],
-      "answer": 4
+      "answer": 2
      }
     ],
     "texts": [
@@ -2934,7 +2934,7 @@
          "Dr. Provine's research on yawning",
          "when humans begin to yawn"
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 21,
@@ -2958,7 +2958,7 @@
          "explain why dogs yawn",
          "describe penguin mating habits"
         ],
-        "answer": 3
+        "answer": 2
        },
        {
         "n": 23,
@@ -2970,7 +2970,7 @@
          "when they want to look dangerous",
          "for the same reason that penguins do"
         ],
-        "answer": 1
+        "answer": 3
        },
        {
         "n": 24,
@@ -2982,7 +2982,7 @@
          "ways to prevent yawning",
          "a study of yawning conducted at Kyoto University"
         ],
-        "answer": 2
+        "answer": 1
        }
       ]
      },
@@ -3002,7 +3002,7 @@
          "promotes the idea of women as political leaders",
          "encourages Americans to support only women for political office"
         ],
-        "answer": 2
+        "answer": 3
        },
        {
         "n": 26,
@@ -3014,7 +3014,7 @@
          "the public always focuses on the gender of female candidates",
          "the political climate in America has changed in recent years"
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 27,
@@ -3038,7 +3038,7 @@
          "men are more interested than women in such issues as the economy and national security",
          "women are often better leaders than men"
         ],
-        "answer": 3
+        "answer": 2
        },
        {
         "n": 29,
@@ -3088,7 +3088,7 @@
        "handles",
        "coughs"
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 3,
@@ -3099,7 +3099,7 @@
        "failed",
        "softened"
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 4,
@@ -3121,7 +3121,7 @@
        "confrontation",
        "congestion"
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 6,
@@ -3132,7 +3132,7 @@
        "nobles",
        "grains"
       ],
-      "answer": 2
+      "answer": 3
      },
      {
       "n": 7,
@@ -3143,7 +3143,7 @@
        "vital",
        "prominent"
       ],
-      "answer": 3
+      "answer": 1
      },
      {
       "n": 8,
@@ -3154,7 +3154,7 @@
        "duplicated",
        "intimidated"
       ],
-      "answer": 4
+      "answer": 1
      }
     ],
     "restatements": [
@@ -3167,7 +3167,7 @@
        "Tintoretto, the eccentric Venetian painter, signed his works \"Il Furioso.\"",
        "Tintoretto's painting expressed his existential rage, earning him the label \"Il Furioso.\""
       ],
-      "answer": 2
+      "answer": 1
      }
     ],
     "texts": [
@@ -3187,7 +3187,7 @@
          "explain how grandfather clocks got their name",
          "discuss the invention of the grandfather clock"
         ],
-        "answer": 4
+        "answer": 3
        },
        {
         "n": 14,
@@ -3199,7 +3199,7 @@
          "a tall, wooden clock",
          "a hotel in England"
         ],
-        "answer": 2
+        "answer": 4
        },
        {
         "n": 15,
@@ -3211,7 +3211,7 @@
          "slow",
          "sometimes slow and sometimes fast"
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 16,
@@ -3235,7 +3235,7 @@
          "songwriter",
          "singer"
         ],
-        "answer": 2
+        "answer": 3
        }
       ]
      },
@@ -3255,7 +3255,7 @@
          "compare medical procedures used in different places",
          "describe the methods used by doctors in ancient Greece"
         ],
-        "answer": 2
+        "answer": 4
        },
        {
         "n": 19,
@@ -3267,7 +3267,7 @@
          "tried to find religious explanations for a person's symptoms",
          "prayed to Asclepius, the god of healing"
         ],
-        "answer": 1
+        "answer": 2
        },
        {
         "n": 20,
@@ -3279,7 +3279,7 @@
          "the medical works of the Kos physicians",
          "criticism of non-Hippocratic doctors"
         ],
-        "answer": 4
+        "answer": 3
        },
        {
         "n": 21,
@@ -3291,7 +3291,7 @@
          "identifying a patient's symptoms",
          "a patient's prospects of recovery"
         ],
-        "answer": 2
+        "answer": 4
        },
        {
         "n": 22,
@@ -3303,7 +3303,7 @@
          "the Hippocratic school",
          "prognosis"
         ],
-        "answer": 1
+        "answer": 4
        }
       ]
      }
@@ -3321,7 +3321,7 @@
        "hesitate",
        "recollect"
       ],
-      "answer": 2
+      "answer": 1
      },
      {
       "n": 2,
@@ -3332,7 +3332,7 @@
        "resists",
        "accuses"
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 3,
@@ -3343,7 +3343,7 @@
        "yawns",
        "goods"
       ],
-      "answer": 3
+      "answer": 4
      },
      {
       "n": 4,
@@ -3365,7 +3365,7 @@
        "replaced",
        "enclosed"
       ],
-      "answer": 1
+      "answer": 2
      },
      {
       "n": 6,
@@ -3387,7 +3387,7 @@
        "pitifully",
        "gently"
       ],
-      "answer": 3
+      "answer": 2
      },
      {
       "n": 8,
@@ -3398,7 +3398,7 @@
        "generating",
        "summarizing"
       ],
-      "answer": 4
+      "answer": 1
      }
     ],
     "restatements": [
@@ -3431,7 +3431,7 @@
          "present the results of a WHO study",
          "discuss the causes of mental illness"
         ],
-        "answer": 4
+        "answer": 3
        },
        {
         "n": 14,
@@ -3443,7 +3443,7 @@
          "patients with mental illnesses have many different symptoms",
          "people everywhere have similar mental health problems"
         ],
-        "answer": 2
+        "answer": 4
        },
        {
         "n": 15,
@@ -3455,7 +3455,7 @@
          "differences among studies in several countries",
          "different names given to the same set of symptoms"
         ],
-        "answer": 1
+        "answer": 4
        },
        {
         "n": 16,
@@ -3467,7 +3467,7 @@
          "psychological disorders",
          "countries"
         ],
-        "answer": 2
+        "answer": 3
        },
        {
         "n": 17,
@@ -3499,7 +3499,7 @@
          "the greatest inventions took place in the kitchen",
          "inventors must be careful to avoid accidents"
         ],
-        "answer": 2
+        "answer": 1
        },
        {
         "n": 19,
@@ -3523,7 +3523,7 @@
          "support the idea presented in the first paragraph",
          "discuss John Walker's career"
         ],
-        "answer": 4
+        "answer": 3
        },
        {
         "n": 21,
@@ -3535,7 +3535,7 @@
          "method for",
          "reason why"
         ],
-        "answer": 2
+        "answer": 3
        },
        {
         "n": 22,
@@ -3547,7 +3547,7 @@
          "Penicillin saved countless lives.",
          "A culture of bacteria was grown for the first time. 30 1 2 3 4 ____ 30 1 2 3 4 ____ 30 1 2 3 4 I.D. No. ____ B ____ מס' זיהוי 29 1 2 3 4 ____ 29 1 2 3 4 ____ 29 1 2 3 4 A A A A A A A A ____ 28 1 2 3 4 ____ 28 1 2 3 4 ____ 28 1 2 3 4 B B B B B B B B ____ 27 1 2 3 4 ____ 27 1 2 3 4 ____ 27 1 2 3 4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ____ 26 1 2 3 4 ____ 26 1 2 3 4 ____ 26 1 2 3 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 ____ 25 1 2 3 4 ____ 25 1 2 3 4 ____ 25 1 2 3 4 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 ____ 24 1 2 3 4 ____ 24 1 2 3 4 ____ 24 1 2 3 4 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 ____ 23 1 2 3 4 ____ 23 1 2 3 4 ____ 23 1 2 3 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 ____ 21 1 2 3 4 ____ 21 1 2 3 4 ____ 21 1 2 3 4 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 ____ 20 1 2 3 4 ____ 20 1 2 3 4 ____ 20 1 2 3 4 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 ____ 19 1 2 3 4 ____ 19 1 2 3 4 ____ 19 1 2 3 4 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 8 ____ 18 1 2 3 4 ____ 18 1 2 3 4 ____ 18 1 2 3 4 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 ____ 17 1 2 3 4 ____ 17 1 2 3 4 ____ 17 1 2 3 4 16 1 2 3 4 ____ 16 1 2 3 4 ____ 16 1 2 3 4 15 1 2 3 4 ____ 15 1 2 3 4 ____ 15 1 2 3 4 14 1 2 3 4 ____ 14 1 2 3 4 ____ 14 1 2 3 4 13 1 2 3 4 ____ 13 1 2 3 4 ____ 13 1 2 3 4 12 1 2 3 4 ____ 12 1 2 3 4 ____ 12 1 2 3 4 11 1 2 3 4 ____ 11 1 2 3 4 ____ 11 1 2 3 4 10 1 2 3 4 ____ 10 1 2 3 4 ____ 10 1 2 3 4 DATE תאריךLANGUAGE שפה ____ 9 1 2 3 4 ____ 9 1 2 3 4 ____ 9 1 2 3 4 8 1 2 3 4 ____ 8 1 2 3 4 ____ 8 1 2 3 4 7 1 2 3 4 ____ 7 1 2 3 4 ____ 7 1 2 3 4 מס' חוברת 6 1 2 3 4 ____ 6 1 2 3 4 ____ 6 1 2 3 4 SECTION 6 פרק SECTION 7 פרק SECTION 8 פרק (מרכז ארצי לבחינות ולהערכה )ע\"ר ____ 5 1 2 3 4 ____ 5 1 2 3 4 ____ 5 1 2 3 4 D NATIONAL INSTITUTE FOR TESTING & EVALUATIONاﳌﺮﻛـﺰ اﻟﻘﻄـﺮي ﻟﻼﻣﺘﺤـﺎﻧﺎت واﻟﺘّﻘﻴﻴـﻢ ____ 4 1 2 3 4 ____ 4 1 2 3 4 ____ 4 1 2 3 4 BOOKLET No. 3 1 2 3 4 ____ 3 1 2 3 4 ____ 3 1 2 3 4 מ י ס ו ד ן ש ל ה א ו נ י ב ר ס י ט א ו ת ב י ש ר א ל ____ 2 1 2 3 4 ____ 2 1 2 3 4 ____ 2 1 2 3 4 DO NOT WRITE BELOW THIS LINE אין לסמן מתחת לקו זה 1 1 2 3 4 ____ 1 1 2 3 4 ____ 1 1 2 3 4 כתובת 30 1 2 3 4 ____ 30 1 2 3 4 ____ 30 1 2 3 4 ____ 30 1 2 3 4 ____ 30 1 2 3 4 29 1 2 3 4 ____ 29 1 2 3 4 ____ 29 1 2 3 4 ____ 29 1 2 3 4 ____ 29 1 2 3 4 28 1 2 3 4 ____ 28 1 2 3 4 ____ 28 1 2 3 4 ____ 28 1 2 3 4 ____ 28 1 2 3 4 27 1 2 3 4 ____ 27 1 2 3 4 ____ 27 1 2 3 4 ____ 27 1 2 3 4 ____ 27 1 2 3 4 26 1 2 3 4 ____ 26 1 2 3 4 ____ 26 1 2 3 4 ____ 26 1 2 3 4 ____ 26 1 2 3 4 25 1 2 3 4 ____ 25 1 2 3 4 ____ 25 1 2 3 4 ____ 25 1 2 3 4 ____ 25 1 2 3 4 24 1 2 3 4 ____ 24 1 2 3 4 ____ 24 1 2 3 4 ____ 24 1 2 3 4 ____ 24 1 2 3 4 23 1 2 3 4 ____ 23 1 2 3 4 ____ 23 1 2 3 4 ____ 23 1 2 3 4 ____ 23 1 2 3 4 22 1 2 3 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 ____ 22 1 2 3 4 C 21 21 21 21 21 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 20 1 2 3 4 ____ 20 1 2 3 4 ____ 20 1 2 3 4 ____ 20 1 2 3 4 ____ 20 1 2 3 4 19 1 2 3 4 ____ 19 1 2 3 4 ____ 19 1 2 3 4 ____ 19 1 2 3 4 ____ 19 1 2 3 4 18 1 2 3 4 ____ 18 1 2 3 4 ____ 18 1 2 3 4 ____ 18 1 2 3 4 ____ 18 1 2 3 4 17 1 2 3 4 ____ 17 1 2 3 4 ____ 17 1 2 3 4 ____ 17 1 2 3 4 ____ 17 1 2 3 4 16 1 2 3 4 ____ 16 1 2 3 4 ____ 16 1 2 3 4 ____ 16 1 2 3 4 ____ 16 1 2 3 4 15 1 2 3 4 ____ 15 1 2 3 4 ____ 15 1 2 3 4 ____ 15 1 2 3 4 ____ 15 1 2 3 4 ADDRESS 14 1 2 3 4 ____ 14 1 2 3 4 ____ 14 1 2 3 4 ____ 14 1 2 3 4 ____ 14 1 2 3 4 13 1 2 3 4 ____ 13 1 2 3 4 ____ 13 1 2 3 4 ____ 13 1 2 3 4 ____ 13 1 2 3 4 12 1 2 3 4 ____ 12 1 2 3 4 ____ 12 1 2 3 4 ____ 12 1 2 3 4 ____ 12 1 2 3 4 11 1 2 3 4 ____ 11 1 2 3 4 ____ 11 1 2 3 4 ____ 11 1 2 3 4 ____ 11 1 2 3 4 ** 10 1 2 3 4 ____ 10 1 2 3 4 ____ 10 1 2 3 4 ____ 10 1 2 3 4 ____ 10 1 2 3 4 * 9 1 2 3 4 ____ 9 1 2 3 4 ____ 9 1 2 3 4 ____ 9 1 2 3 4 ____ 9 1 2 3 4 QUESTIONS ____ 8 1 2 3 4 ____ 8 1 2 3 4 ____ 8 1 2 3 4 ____ 8 1 2 3 4 ____ 8 1 2 3 4 שאלות לדוגמה SAMPLE 7 1 2 3 4 ____ 7 1 2 3 4 ____ 7 1 2 3 4 ____ 7 1 2 3 4 ____ 7 1 2 3 4 6 1 2 3 4 ____ 6 1 2 3 4 ____ 6 1 2 3 4 ____ 6 1 2 3 4 ____ 6 1 2 3 4 SECTION 1 פרק SECTION 2 פרק SECTION 3 פרק ____ SECTION 4 פרק SECTION 5 פרק 5 1 2 3 4 ____ 5 1 2 3 4 ____ 5 1 2 3 4 ____ 5 1 2 3 4 ____ 5 1 2 3 4 4 1 2 3 4 ____ 4 1 2 3 4 ____ 4 1 2 3 4 ____ 4 1 2 3 4 ____ 4 1 2 3 4 3 1 2 3 4 ____ 3 1 2 3 4 ____ 3 1 2 3 4 ____ 3 1 2 3 4 ____ 3 1 2 3 4 2 1 2 3 4 ____ 2 1 2 3 4 ____ 2 1 2 3 4 ____ 2 1 2 3 4 ____ 2 1 2 3 4 START HERE התחל כאן ____ 1 1 1 1 1 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 ____ 1 2 3 4 FOR OFFICE USE לשימוש משרדי מפתח תשובות נכונות SECTION 1 פרק מספר 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 השאלה1 התשובה 4 4 3 2 4 3 2 2 4 3 1 2 1 3 1 1 3 2 1 1 1 הנכונה2 SECTION 2 פרק מספר 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 השאלה1 התשובה 2 3 3 1 1 2 3 4 4 3 2 2 4 2 1 2 2 2 1 4 2 הנכונה1 להתנסות עצמית5AM חישוב אומדן לציון בחינה חישוב ציון גלם כל תשובה נכונה מזכה אתכם בנקודה. כדי לחשב את ציון הגלם, עליכם לסכם את הנקודות שצברתם בכל אחד מהפרקים הנכללים בבחינה. חישוב הציון בבחינה לכל ציון גלם מותאם ציון בסולם אחיד, שאינו מושפע מהנוסח או מהמועדים המסוימים של הבחינה. תוכלו להגיע לאומדן טבלת מעבר מציון גלם לאומדן הציון בבחינה הציון אומדן ציון הציון אומדן ציון בבחינה גלם בבחינה גלם 212 ____ 30 ____ 150 ____ 0 214 ____ 31 ____ 152 ____ 1 216 ____ 32 ____ 154 ____ 2 218 ____ 33 ____ 156 ____ 3 220 ____ 34 ____ 158 ____ 4 222 ____ 35 ____ 160 ____ 5 225 ____ 36 ____ 162 ____ 6 228 ____ 37 ____ 164 ____ 7 230 ____ 38 ____ 166 ____ 8 233 ____ 39 ____ 168 ____ 9 236 ____ 40 ____ 170 ____ 10 239 ____ 41 ____ 172 ____ 11 242 ____ 42 ____ 174 ____ 12 246 ____ 43 ____ 176 ____ 13 250 ____ 44 ____ 178 ____ 14 180 ____ 15 182 ____ 16 184 ____ 17 187 ____ 18 189 ____ 19 191 ____ 20 193 ____ 21 195 ____ 22 197 ____ 23 199 ____ 24 201 ____ 25 203 ____ 26 205 ____ 27 208 ____ 28 210 ____ 29 התפלגות ציוני הנבחנים ידי תיאור התפלגות ציוני כלל הנבחנים. בטבלה-הטבלה שלהלן תסייע לכם להבין את משמעות האומדן אליו הגעתם, על קטגוריות של טווחי ציונים. לגבי כל טווח מוצג אחוז הנבחנים שציונם נמצא מתחתיו, בתוכו ומעליו. לדוגמה, מי17 מוצגות מהנבחנים8%- מהנבחנים קיבלו ציון מתחת לטווח זה, כ55%-. כ214-210 , נמצא בטווח הציונים212 שציונו בבחינה הוא . מהנבחנים קיבלו ציון מעל טווח זה37%-קיבלו ציון בטווח זה, וכ אחוזי נבחנים בטווחי הציון בבחינת אמי\"ר אחוז הנבחנים שציונם נמצא מעל בטווח מתחת טווח ציונים לטווח לטווח 97 3 0 169 - 150 93 4 3 174 - 170 88 5 7 179 - 175 83 5 12 184 - 180 76 7 17 189 - 185 69 7 24 194 - 190 62 7 31 199 - 195 54 8 38 204 - 200 45 9 46 209 - 205 37 8 55 214 - 210 29 8 63 219 - 215 22 7 71 224 - 220 15 7 78 229 - 225 9 6 85 234 - 230 5 4 91 239 - 235 2 3 95 244 - 240 0 2 98 250 - 245 . החלוקה לקטגוריות נעשתה לשם ההדגמה בלבד; אין חלוקה זו משקפת מדיניות קבלה של מוסד כלשהו:הערה"
         ],
-        "answer": 1
+        "answer": 2
        }
       ]
      }
