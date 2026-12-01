@@ -62,7 +62,7 @@ export function renderDay(root, go, day) {
     el("div", { class: "row", style: "gap:10px" },
       day > 1 ? el("button", { class: "icbtn", onclick: () => go("dashboard"), "aria-label": "חזרה" }, "←") : null,
       el("div", {},
-        el("h1", { style: "margin:0;font-size:clamp(20px,2.6vw,27px)" }, `יום ${day} · מסלול שליטה יומי`),
+        el("h2", { style: "margin:0;font-size:clamp(17px,2vw,21px);letter-spacing:-.2px" }, `יום ${day} · שלושה שלבים`),
         el("div", { class: "sub muted small" },
           `${words.length} מילים היום · ${chunks.length} קבוצות של ${S.CHUNK_SIZE} · EN → HE`))),
     el("div", { class: "row", style: "gap:8px" },
