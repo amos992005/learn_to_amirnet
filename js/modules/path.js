@@ -54,7 +54,8 @@ export function renderDay(root, go, day) {
   const doneChunks = chunks.filter((c) => c.done).length;
   const s1 = S.stage1Ready(day) || meta.s1;
   const pool = S.cumulativePool(day);
-  const s2 = meta.s2 || pool.length === 0;
+  const s2na = pool.length === 0;          // day 1 — nothing to rotate yet
+  const s2 = meta.s2;                       // only a real pass counts as done
   const s3 = meta.s3;
 
   const head = el("div", { class: "spread", style: "margin-bottom:16px" },
@@ -73,9 +74,11 @@ export function renderDay(root, go, day) {
   const stages = el("div", { class: "stage-strip" },
     stageCard(1, "שלב 1 · לימוד בקבוצות של 10", s1, `${doneChunks}/${chunks.length} קבוצות הושלמו`,
       s1 ? "✅ הושלם" : `המשך מקבוצה ${Math.min(doneChunks + 1, chunks.length)}`, day, go),
-    stageCard(2, "שלב 2 · מבחן מצטבר מתחלף", s2,
-      pool.length ? `${Math.min(pool.length, S.getState().settings.cumulativeSize || 30)} מתוך ${pool.length} מילים שנלמדו` : "אין עדיין ימים קודמים",
-      s2 ? "✅ הושלם" : "פתח מבחן", day, go),
+    s2na
+      ? stageCard(2, "שלב 2 · מבחן מצטבר מתחלף", false, "נפתח ביום 2 — אחרי יום ראשון שלם", "לא רלוונטי היום", day, go, true)
+      : stageCard(2, "שלב 2 · מבחן מצטבר מתחלף", s2,
+        `${Math.min(pool.length, S.getState().settings.cumulativeSize || 30)} מתוך ${pool.length} מילים שנלמדו`,
+        s2 ? "✅ הושלם" : "פתח מבחן", day, go),
     stageCard(3, "שלב 3 · תרגול שאלות אמיתיות", s3, `סט יומי של ${S.dailyExamSet(day).n} שאלות`,
       s3 ? "✅ הושלם" : "פתח סט", day, go));
 
@@ -120,9 +123,10 @@ export function renderDay(root, go, day) {
   if (S.isDayComplete(day)) root.append(celebrateInline(go, day));
 }
 
-function stageCard(n, title, done, sub, cta, day, go) {
+function stageCard(n, title, done, sub, cta, day, go, na = false) {
   return el("button", {
-    class: `stage ${done ? "done" : ""}`,
+    class: `stage ${done ? "done" : ""} ${na ? "na" : ""}`,
+    disabled: na,
     onclick: () => {
       const firstOpen = S.dayChunks(day).find((c) => !c.done) || S.dayChunks(day)[0];
       if (n === 1) go("path", { day, view: "chunk", idx: firstOpen ? firstOpen.idx : 0 });
