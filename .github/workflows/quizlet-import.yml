@@ -1,31 +1,35 @@
-name: Quizlet Import
+name: NITE Harvest
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/quizlet-import.yml'
+    paths: ['scripts/harvest.sh']
 jobs:
   fetch:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Try proxies
+      - name: Probe nite.org.il
         run: |
+          set +e
           mkdir -p raw
-          TARGET='https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1'
-          ENC=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$TARGET")
-          echo "== allorigins"; curl -s --max-time 60 "https://api.allorigins.win/raw?url=$ENC" -o raw/p1.json; head -c 200 raw/p1.json; echo
-          echo "== codetabs"; curl -s --max-time 60 "https://api.codetabs.com/v1/proxy?quest=$ENC" -o raw/p2.json; head -c 200 raw/p2.json; echo
-          echo "== corsproxy"; curl -s --max-time 60 "https://corsproxy.io/?url=$ENC" -o raw/p3.json; head -c 200 raw/p3.json; echo
-          echo "== thingproxy"; curl -s --max-time 60 "https://thingproxy.freeboard.io/fetch/$TARGET" -o raw/p4.json; head -c 200 raw/p4.json; echo
-          echo "== wayback"; curl -s --max-time 90 "https://archive.org/wayback/available?url=quizlet.com/505425269/" -o raw/wb.json; head -c 400 raw/wb.json; echo
-          for f in raw/*.json; do echo "$f $(wc -c <$f)"; done
+          curl -s -o /dev/null -w "nite-html %{http_code}\n" --max-time 40 https://www.nite.org.il/other-tests/amirnet/
+          for n in 5 4 3 2 1; do
+            curl -sL --max-time 90 "https://www.nite.org.il/files/amir/amir_sample_test_$n.pdf" -o "raw/sample_$n.pdf"
+            echo "sample_$n: $(wc -c < raw/sample_$n.pdf 2>/dev/null) bytes $(file -b raw/sample_$n.pdf 2>/dev/null | head -c 40)"
+          done
+          curl -sL --max-time 60 "https://amirnet-practice.nite.org.il/amirnet.html" -o raw/amirnet_practice.html
+          echo "practice html: $(wc -c < raw/amirnet_practice.html)"
+          head -c 300 raw/amirnet_practice.html; echo
+          sudo apt-get install -y poppler-utils >/dev/null 2>&1
+          for f in raw/sample_*.pdf; do
+            b=$(basename "$f" .pdf); pdftotext -layout "$f" "raw/$b.txt" 2>/dev/null; echo "$b.txt $(wc -l < raw/$b.txt 2>/dev/null) lines"
+          done
       - name: Commit
         run: |
-          git config user.name "quizlet-bot"; git config user.email "bot@users.noreply.github.com"
-          git add -f raw; git commit -m "chore: proxy test" || echo nothing
+          git config user.name "nite-bot"; git config user.email "bot@users.noreply.github.com"
+          git add -f raw; git commit -m "chore: NITE harvest" || echo nothing
           git pull --rebase -q origin arena/23292435-learn-to-amirnet || true
           git push origin HEAD:arena/23292435-learn-to-amirnet || true
