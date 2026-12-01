@@ -10,6 +10,8 @@
    ========================================================================= */
 import * as S from "../store.js";
 import { el, pct, toast, speak, modal, fmtTime } from "../ui.js";
+import { richNode, speakable } from "../text.js";
+import { describe } from "../timing.js";
 import { quizRunner } from "../quiz.js";
 
 const KIND_HE = { sc: "השלמת משפטים", rs: "ניסוח מחדש", rc: "קטעי קריאה" };
@@ -377,14 +379,26 @@ function examSet(root, go, { day }) {
       el("button", { class: "btn primary", onclick: () => go("path", { day }) }, "חזרה")));
     return;
   }
-  let deadline = Date.now() + set.minutes * 1000;
+  // ---- timer: SECONDS from the official per-type pacing (never 10s!) ----
+  const totalSecs = set.secs;
+  let remaining = totalSecs;
+  let running = true;
+  let expired = false;
   let timer = null;
   const answers = {};
   const host = el("div", {});
-  const timerEl = el("span", { class: "timer" }, fmtTime(set.minutes));
+  const timerEl = el("span", { class: "timer" }, fmtTime(totalSecs));
+  const pauseBtn = el("button", { class: "btn sm ghost" }, "⏸ השהה טיימר");
+  const statusEl = el("span", { class: "pill brand" }, `📝 ${describe(totalSecs).he}`);
 
   root.append(topBar(day, `📝 תרגול שאלות אמיתיות · יום ${day}`,
-    `${picks.length} שאלות · ${set.minutes} דקות · תחקור בסיום`, go), host);
+    `${picks.length} שאלות · ${describe(totalSecs).mmss} דקות · תחקור בסיום`, go), host);
+
+  pauseBtn.addEventListener("click", () => {
+    running = !running;
+    pauseBtn.textContent = running ? "⏸ השהה טיימר" : "▶ המשך טיימר";
+    if (running) drawTimer(); else clearInterval(timer);
+  });
 
   function draw() {
     host.innerHTML = "";
@@ -410,8 +424,8 @@ function examSet(root, go, { day }) {
       el("div", { class: "row", style: "justify-content:space-between" },
         el("div", { class: "row", style: "gap:8px" },
           ...set.parts.map((p) => el("span", { class: "pill brand" }, `${KIND_HE[p.kind]} ${p.picks.length}`))),
-        el("div", { class: "row", style: "gap:12px" }, timerEl,
-          el("button", { class: "btn sm primary", onclick: finish }, "סיום ובדיקה")))),
+        el("div", { class: "row", style: "gap:10px" }, timerEl, pauseBtn, statusEl,
+          el("button", { class: "btn sm primary", onclick: () => finish() }, "סיום ובדיקה")))),
       list);
     drawTimer();
   }
@@ -422,8 +436,8 @@ function examSet(root, go, { day }) {
         el("div", { class: "row", style: "gap:8px" },
           el("span", { class: "pill" }, `${KIND_HE[q.kind] || ""} · ${q.n}`),
           el("span", { class: "tiny dim" }, examId.toUpperCase())),
-        el("button", { class: "icbtn", title: "הקראה", onclick: () => speak(q.stem) }, "🔊")),
-      el("div", { class: "stem" }, wordify(q.stem)),
+        el("button", { class: "icbtn", title: "הקראה", onclick: () => speak(speakable(q.stem)) }, "🔊")),
+      richNode(q.stem, { class: "stem" }),
       el("div", {}, q.options.map((opt, k) =>
         el("button", {
           class: "opt", onclick: (e) => select(e, q, k),
@@ -462,16 +476,27 @@ function examSet(root, go, { day }) {
 
   function drawTimer() {
     clearInterval(timer);
+    timerEl.textContent = fmtTime(remaining);
+    timerEl.className = "timer" + (remaining <= 0 ? " danger" : remaining < 60 ? " danger" : remaining < 180 ? " warn" : "");
+    if (remaining <= 0) return;
     timer = setInterval(() => {
-      const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
-      timerEl.textContent = fmtTime(left);
-      timerEl.className = "timer" + (left < 60 ? " danger" : left < 180 ? " warn" : "");
-      if (!left) { clearInterval(timer); finish(true); }
-    }, 500);
+      if (!running) return;
+      remaining = Math.max(0, remaining - 1);
+      timerEl.textContent = fmtTime(remaining);
+      timerEl.className = "timer" + (remaining === 0 ? " danger" : remaining < 60 ? " danger" : remaining < 180 ? " warn" : "");
+      if (remaining === 0 && !expired) {
+        // never eject the user: just flag it and keep the screen usable
+        expired = true;
+        clearInterval(timer);
+        statusEl.textContent = "⏰ הזמן נגמר — אפשר עדיין לסיים ולקרוא תחקור";
+        statusEl.className = "pill red";
+        toast("הזמן נגמר — אפשר להמשיך לענות ולקרוא את התחקור", "err");
+      }
+    }, 1000);
   }
 
   function finish(auto = false) {
-    clearInterval(timer);
+    clearInterval(timer); running = false;
     let correct = 0;
     for (const { q } of picks) if (answers[q.n] === q.ans) correct++;
     S.recordDailyExam(day, correct);
@@ -520,10 +545,6 @@ function examSet(root, go, { day }) {
 function step(n, label, active) {
   return el("div", { class: `step ${active ? "on" : ""}` },
     el("span", { class: "n" }, String(n)), el("span", {}, label));
-}
-
-function wordify(text) {
-  return String(text).replace(/____/g, '<span style="display:inline-block;min-width:70px;border-bottom:2px solid var(--brand)"></span>');
 }
 
 function celebrateInline(go, day) {

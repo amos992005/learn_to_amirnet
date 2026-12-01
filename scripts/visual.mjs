@@ -50,6 +50,8 @@ await shot("addword", "vocab", { act: async (p) => {
   await p.waitForTimeout(400);
 } });
 await shot("path", "path?day=1");
+await shot("stage3", "path?day=1&view=exam", { act: async (p) => { await p.waitForTimeout(500); } });
+await shot("examdocs", "exams?view=run&examId=amir-4am&sectionNo=1");
 await shot("chunklearn", "path?day=1&view=chunk&idx=0");
 await shot("chunkquiz", "path?day=1&view=chunk&idx=0", { act: async (p) => {
   await p.click("text=המשך למשחק הזיכרון");

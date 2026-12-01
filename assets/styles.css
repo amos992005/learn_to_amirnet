@@ -187,6 +187,8 @@ h3{margin:0 0 8px;font-size:14.5px}
 .qlist{display:flex;flex-direction:column;gap:16px}
 .qitem{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 .qitem .stem{font-family:var(--en);direction:ltr;text-align:left;font-weight:600;font-size:15px;margin-bottom:12px;line-height:1.65}
+/* the sentence-completion blank — rendered by js/text.js, never as literal HTML */
+.blank{display:inline-block;min-width:72px;border-bottom:2px solid var(--brand);vertical-align:baseline;margin:0 3px}
 .qitem .opts{display:flex;flex-direction:column;gap:7px}
 .qitem .opts .opt{margin-bottom:0}
 .qitem .stem he{display:block}
