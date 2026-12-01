@@ -1,0 +1,10 @@
+Title: Just a moment...
+
+URL Source: https://quizlet.com/webapi/3.4/studiable-item-documents?filters[studiableContainerId]=505425269&filters[studiableContainerType]=1&perPage=2000&page=1
+
+Warning: This page maybe requiring CAPTCHA, please make sure you are authorized to access this page.
+
+Markdown Content:
+## One more step…
+
+The security system for this website has been triggered. Completing the challenge below verifies you are a human and gives you access.
