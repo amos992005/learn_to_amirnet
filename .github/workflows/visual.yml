@@ -12,7 +12,10 @@ jobs:
         with: { node-version: 20 }
       - run: npm i playwright@1.48.2 --no-save && npx playwright install --with-deps chromium
       - run: node scripts/visual.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: raw/shot_*.png
+      - name: Commit screenshots
+        run: |
+          git config user.name "visual-bot"
+          git config user.email "visual-bot@users.noreply.github.com"
+          git add -f raw/shot_*.png
+          git commit -m "chore: screenshots [skip ci]" || echo "no change"
+          git push
