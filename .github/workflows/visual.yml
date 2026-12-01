@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i playwright@1.48.2 --no-save && npx playwright install --with-deps chromium
@@ -19,17 +21,17 @@ jobs:
         with:
           name: screenshots
           path: raw/shot_*.png
-      # screenshots are review artefacts, not app source: publish them to the
-      # orphan "screens" branch so they never conflict between feature branches.
+      # screenshots are review artefacts, not app source: publish to the
+      # orphan "screens" branch so merges between feature branches never conflict.
       - name: Publish screenshots
+        if: always()
         run: |
           set -e
           git config user.name "visual-bot"
           git config user.email "visual-bot@users.noreply.github.com"
-          git checkout -q --orphan screens-tmp
+          git checkout --detach
+          git checkout --orphan screens-next
           git rm -rq --cached . || true
           git add -f raw/shot_*.png
           git commit -qm "screenshots ${GITHUB_SHA::7}"
-          git branch -f screens HEAD
-          git checkout -qf screens
-          git push -qf origin screens
+          git push -f origin screens-next:screens
