@@ -12,59 +12,20 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Strategy A - plain curl with full browser headers
-        continue-on-error: true
+      - name: Try proxies
         run: |
           mkdir -p raw
-          curl -sL --max-time 60 \
-            -H "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" \
-            -H "Accept: application/json, text/plain, */*" \
-            -H "Accept-Language: en-US,en;q=0.9" \
-            -H "Referer: https://quizlet.com/505425269/" \
-            -H "x-requested-with: XMLHttpRequest" \
-            "https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1" \
-            -o raw/a.json || true
-          head -c 120 raw/a.json; echo
-      - name: Strategy B - r.jina.ai reader
-        continue-on-error: true
+          TARGET='https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1'
+          ENC=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$TARGET")
+          echo "== allorigins"; curl -s --max-time 60 "https://api.allorigins.win/raw?url=$ENC" -o raw/p1.json; head -c 200 raw/p1.json; echo
+          echo "== codetabs"; curl -s --max-time 60 "https://api.codetabs.com/v1/proxy?quest=$ENC" -o raw/p2.json; head -c 200 raw/p2.json; echo
+          echo "== corsproxy"; curl -s --max-time 60 "https://corsproxy.io/?url=$ENC" -o raw/p3.json; head -c 200 raw/p3.json; echo
+          echo "== thingproxy"; curl -s --max-time 60 "https://thingproxy.freeboard.io/fetch/$TARGET" -o raw/p4.json; head -c 200 raw/p4.json; echo
+          echo "== wayback"; curl -s --max-time 90 "https://archive.org/wayback/available?url=quizlet.com/505425269/" -o raw/wb.json; head -c 400 raw/wb.json; echo
+          for f in raw/*.json; do echo "$f $(wc -c <$f)"; done
+      - name: Commit
         run: |
-          curl -sL --max-time 90 "https://r.jina.ai/https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1" -o raw/b.txt || true
-          head -c 200 raw/b.txt; echo
-      - name: Strategy C - playwright headless chrome
-        continue-on-error: true
-        run: |
-          npm init -y >/dev/null 2>&1
-          npm i playwright@1.49.0 >/dev/null 2>&1
-          npx playwright install chromium >/dev/null 2>&1
-          cat > scrape.js <<'JS'
-          const { chromium } = require('playwright');
-          (async () => {
-            const b = await chromium.launch({ args:['--no-sandbox'] });
-            const ctx = await b.newContext({ locale:'he-IL', viewport:{width:1280,height:900},
-              userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' });
-            const p = await ctx.newPage();
-            await p.goto('https://quizlet.com/505425269/', { waitUntil:'domcontentloaded', timeout:90000 });
-            await p.waitForTimeout(8000);
-            const title = await p.title();
-            console.log('TITLE:', title);
-            const data = await p.evaluate(async () => {
-              const url = '/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1';
-              const r = await fetch(url, { headers: { 'x-requested-with':'XMLHttpRequest' } });
-              const t = await r.text();
-              return { status: r.status, body: t };
-            });
-            console.log('STATUS', data.status, 'LEN', data.body.length);
-            require('fs').writeFileSync('raw/c.json', data.body);
-            await b.close();
-          })();
-          JS
-          mkdir -p raw && node scrape.js || true
-          head -c 300 raw/c.json 2>/dev/null; echo
-      - name: Commit whatever we got
-        run: |
-          git config user.name "quizlet-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add -f raw scrape.js package.json 2>/dev/null || true
-          git commit -m "chore: raw quizlet dump" || echo nothing
+          git config user.name "quizlet-bot"; git config user.email "bot@users.noreply.github.com"
+          git add -f raw; git commit -m "chore: proxy test" || echo nothing
           git pull --rebase -q origin arena/23292435-learn-to-amirnet || true
           git push origin HEAD:arena/23292435-learn-to-amirnet || true
