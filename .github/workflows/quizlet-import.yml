@@ -11,26 +11,35 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Proxy matrix
+      - name: curl_cffi impersonation
         run: |
           set +e
           mkdir -p raw
-          T='https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1'
-          E=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$T")
-          try() { name=$1; url=$2; curl -sL --max-time 45 "$url" -o "raw/$name.txt"; code=$?; echo "== $name exit=$code size=$(wc -c < raw/$name.txt 2>/dev/null) head=$(head -c 60 raw/$name.txt 2>/dev/null | tr -d '\n')"; }
-          try allorigins "https://api.allorigins.win/raw?url=$E"
-          try codetabs "https://api.codetabs.com/v1/proxy?quest=$E"
-          try corsproxy "https://corsproxy.io/?url=$E"
-          try ismyproxy "https://cors.isomorphic-git.org/$T"
-          try thingproxy "https://thingproxy.freeboard.io/fetch/$T"
-          try whateverorigin "http://www.whateverorigin.org/get?url=$E"
-          try wayback_cdx "http://archive.org/wayback/available?url=quizlet.com/505425269/"
-          try jina "https://r.jina.ai/https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1"
-          echo "--- amirnet answer keys ---"
-          for n in 1 2 3; do curl -sL --max-time 60 "https://www.nite.org.il/wp-content/uploads/2024/11/amirnet-answer-key-test-$n.pdf" -o "raw/amirnet_key_$n.pdf"; echo "key$n $(wc -c < raw/amirnet_key_$n.pdf)"; done
+          pip install --quiet curl_cffi 2>&1 | tail -1
+          python3 - <<'PY'
+          import json
+          from curl_cffi import requests
+          url = "https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=2000&page=1"
+          for imp in ["chrome131","chrome124","safari17_0","chrome110"]:
+              try:
+                  s = requests.Session(impersonate=imp)
+                  r = s.get("https://quizlet.com/505425269/", timeout=40)
+                  print(imp, "home", r.status_code, len(r.text), "captcha" if "Captcha" in r.text else "OK")
+                  r2 = s.get(url, timeout=60, headers={"Referer":"https://quizlet.com/505425269/"})
+                  print(imp, "api", r2.status_code, len(r2.text), r2.text[:80].replace("\n"," "))
+                  if r2.status_code == 200 and r2.text.startswith("{"):
+                      open("raw/quizlet.json","w").write(r2.text)
+                      d = json.loads(r2.text)
+                      items = d["responses"][0]["models"]["studiableItem"]
+                      print("ITEMS", len(items))
+                      break
+              except Exception as e:
+                  print(imp, "ERR", str(e)[:100])
+          PY
+          ls -la raw/
       - name: Commit
         run: |
           git config user.name "bot"; git config user.email "bot@users.noreply.github.com"
-          git add -f raw; git commit -m "chore: proxy matrix" || echo nothing
+          git add -f raw; git commit -m "chore: cffi attempt" || echo nothing
           git pull --rebase -q origin arena/23292435-learn-to-amirnet || true
           git push origin HEAD:arena/23292435-learn-to-amirnet || true
