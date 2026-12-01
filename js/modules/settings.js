@@ -78,6 +78,10 @@ export function render(root, go) {
           field("מהירות הקראה", el("select", {
             class: "inp", onchange: (e) => S.updateSettings({ ttsRate: +e.target.value }),
           }, [0.75, 0.9, 1.0, 1.15].map((n) => el("option", { value: n, selected: Math.abs(s.ttsRate - n) < .01 }, `${n}×`))))),
+        el("div", { class: "explain", style: "margin-top:4px" },
+          `כרגע ${S.pathCards().length} כרטיסים ÷ ${S.quota()} מילים = ${S.maxPathDay()} ימי לימוד. ` +
+          `ייבוא סט Quizlet 505425269 (1,183 כרטיסים) יאריך אוטומטית את המסלול ל-${Math.ceil(1183 / S.quota())} ימים. ` +
+          `רוצים בדיוק 35 יום? בחרו ${Math.max(10, Math.ceil(S.pathCards().length / 35 / 10) * 10)} מילים ליום.`),
         el("div", { class: "row", style: "margin-top:12px" },
           el("button", { class: "btn sm", onclick: () => {
             const d = new Date(Date.now() + 35 * 86400000).toISOString().slice(0, 10);

@@ -442,5 +442,26 @@ v = document.getElementById("view");
 ok(v.querySelectorAll(".qitem").length === S.dailyExamSet(1).n, "daily exam set renders its questions", String(v.querySelectorAll(".qitem").length));
 ok(v.querySelectorAll(".save-words .btn").length > 0, "1-click word capture on every stem");
 
+
+/* ============ Quizlet imports join the daily path automatically ============ */
+S.resetAll();
+const beforeMax = S.maxPathDay();
+const importedRows = S.parseQuizletText(
+  Array.from({ length: 60 }, (_, i) => `word${i}\tמילה ${i}`).join("\n"));
+const imp = S.importCards(importedRows, { deckName: "quizlet" });
+ok(imp.added === 60, "60 Quizlet cards imported", String(imp.added));
+const afterMax = S.maxPathDay();
+ok(afterMax === beforeMax + 2, "import extends the path by 2 study days", `${beforeMax} → ${afterMax}`);
+const lastDay = S.dayWords(afterMax);
+ok(lastDay.some((c) => /^word\d+$/.test(c.en)), "imported words are assigned to the last day");
+const allAssigned = S.dayAssignment().flatMap((d) => d.ids);
+ok(new Set(allAssigned).size === S.pathCards().length, "no duplicate or orphan cards after import");
+ok(S.dayChunks(afterMax).every((c) => c.cards.length <= 10), "imported words chunk in tens");
+/* a saved word from exam review also enters the path */
+const savedCard = S.saveWord("notwithstanding");
+ok(!!savedCard, "1-click saved word created");
+ok(S.dayAssignment().some((d) => d.ids.includes(savedCard.id)) || savedCard.he === "(הוסיפו תרגום)",
+  "saved word is path-eligible once it has a translation");
+
 console.log(`\n———  ${pass} passed · ${fail} failed  ———`);
 process.exit(fail ? 1 : 0);

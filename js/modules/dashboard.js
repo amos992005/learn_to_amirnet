@@ -19,10 +19,7 @@ export function render(root, go) {
 
   const examDate = st.settings.examDate;
   const daysLeft = Math.max(0, S.daysBetween(S.todayISO(), examDate));
-  const today = S.todayISO();
-  const todayCount = st.stats.byDay?.[today] || 0;
-  const goal = st.settings.dailyGoal || 60;
-  const goalPct = pct(todayCount, goal);
+
 
   const examAgg = examTotals();
   const masteredPct = pct(counts.mastered, counts.total);
