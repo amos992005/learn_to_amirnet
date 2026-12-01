@@ -23,10 +23,16 @@ async function shot(name, hash, { w = 1280, h = 900, act } = {}) {
   const page = await ctx.newPage();
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
-  await page.goto(`http://127.0.0.1:8099/#/${hash}`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(450);
-  if (act) await act(page);
-  await page.screenshot({ path: join(ROOT, "raw", `shot_${name}.png`) });
+  try {
+    await page.goto(`http://127.0.0.1:8099/#/${hash}`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(450);
+    if (act) await act(page);
+  } catch (e) {
+    errors.push(`${name}: action failed — ${e.message.split("\n")[0]}`);
+  }
+  try {
+    await page.screenshot({ path: join(ROOT, "raw", `shot_${name}.png`) });
+  } catch (e) { errors.push(`${name}: screenshot failed — ${e.message.split("\n")[0]}`); }
   await ctx.close();
 }
 
