@@ -37,7 +37,7 @@ export function render(root, go) {
           el("div", { class: "v" }, fmtDate(examDate))),
         el("div", { class: "exam-mini" },
           el("div", { class: "k" }, "יעד יומי"),
-          el("div", { class: "v" }, `${todayCount} / ${goal}`),
+          el("div", { class: "v" }, el("span", { dir: "ltr", style: "unicode-bidi:isolate" }, `${todayCount} / ${goal}`)),
           el("div", { class: "bar", style: "margin-top:7px;width:130px" },
             el("i", { style: `width:${goalPct}%;background:linear-gradient(90deg,var(--brand),var(--accent))` })))),
     ),

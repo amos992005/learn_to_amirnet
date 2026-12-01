@@ -115,7 +115,7 @@ function progressLine(i, total) {
   return el("div", { style: "width:min(100%,560px)" },
     el("div", { class: "bar" }, el("i", { style: `width:${pct(i, total)}%;background:linear-gradient(90deg,var(--brand),var(--accent))` })),
     el("div", { class: "row tiny dim", style: "justify-content:space-between;margin-top:5px" },
-      el("span", {}, `${i} / ${total}`), el("span", {}, "רווח = הצג משמעות · 1/2/3 = רמזור")));
+      el("span", { dir: "ltr", style: "unicode-bidi:isolate" }, `${i} / ${total}`), el("span", {}, "רווח = הצג משמעות · 1/2/3 = רמזור")));
 }
 
 /* ------------------------------------------------------------- TRIAGE */

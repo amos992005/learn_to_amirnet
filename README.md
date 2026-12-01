@@ -88,7 +88,7 @@ python3 scripts/build_vocab.py && python3 scripts/build_exams.py
 
 ```bash
 npm i jsdom@25 --no-save                     # פעם אחת
-node scripts/test.mjs                        # 67 בדיקות אינטגרציה (jsdom)
+node scripts/test.mjs                        # 76 בדיקות אינטגרציה (jsdom)
 ```
 
 אותן בדיקות רצות אוטומטית ב-GitHub Actions בכל push (`.github/workflows/test.yml`):
