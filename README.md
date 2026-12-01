@@ -32,6 +32,7 @@ js/modules/exam.js      ← תרגול ממוקד + תחקור
 js/modules/sim.js       ← סימולציה מלאה
 js/modules/settings.js  ← גיבוי, סנכרון, תוכנית
 scripts/                ← צינור הנתונים (Python) + בדיקות (Node)
+scripts/samples/        ← עותק קפוא של parsed/vocab/exams.json
 ```
 
 ## 4 מצבי אוצר המילים
@@ -69,9 +70,12 @@ JSON/TXT או להדביק קוד סנכרון.
 
 ### שחזור צינור הנתונים
 
+קבצי המקור והביניים אינם נשמרים ב-Git (ראו `.gitignore`); עותק קפוא שלהם נמצא ב-`scripts/samples/`.
+
 ```bash
+mkdir -p raw
 # 1. הורדת ה-PDF הרשמיים
-curl -O https://www.nite.org.il/files/amir/amir_sample_test_1.pdf
+curl -o raw/sample_1.pdf https://www.nite.org.il/files/amir/amir_sample_test_1.pdf
 # 2. חילוץ טקסט עם זיהוי עמודות, שורות ורווחים חסרים
 python3 scripts/extract_nite.py raw/sample_1.pdf raw/col_1.txt
 # 3. פירוש לשאלות + מפתח תשובות (לפי גיאומטריית המילים ב-PDF)
@@ -83,6 +87,13 @@ python3 scripts/build_vocab.py && python3 scripts/build_exams.py
 ## בדיקות
 
 ```bash
-python3 -m http.server 8080 --bind 0.0.0.0   # הגשת האתר
+npm i jsdom@25 --no-save                     # פעם אחת
 node scripts/test.mjs                        # 67 בדיקות אינטגרציה (jsdom)
+```
+
+אותן בדיקות רצות אוטומטית ב-GitHub Actions בכל push (`.github/workflows/test.yml`):
+בדיקת שלמות הנתונים (כל שאלה עם 4 אפשרויות, תשובה חוקית והסבר) ואז חבילת האינטגרציה.
+
+```bash
+python3 -m http.server 8080 --bind 0.0.0.0   # תצוגה מקומית
 ```
