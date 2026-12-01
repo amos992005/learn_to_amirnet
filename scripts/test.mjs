@@ -65,6 +65,8 @@ const settings = await import(ROOT + "js/modules/settings.js");
 const addword = await import(ROOT + "js/modules/addword.js");
 const ui = await import(ROOT + "js/ui.js");
 const pathMod = await import(ROOT + "js/modules/path.js");
+const timing = await import(ROOT + "js/timing.js");
+const textMod = await import(ROOT + "js/text.js");
 
 const go = (route, params = {}) => { render(route, params); };
 let currentRoute = null;
@@ -462,6 +464,143 @@ const savedCard = S.saveWord("notwithstanding");
 ok(!!savedCard, "1-click saved word created");
 ok(S.dayAssignment().some((d) => d.ids.includes(savedCard.id)) || savedCard.he === "(הוסיפו תרגום)",
   "saved word is path-eligible once it has a translation");
+
+
+/* ================= BUG 1: no raw HTML in questions ================= */
+const examData = await import(ROOT + "data/past_exams.js");
+{
+  // (a) the data itself must contain only clean underscores
+  const raw = await (await import("node:fs/promises")).readFile(process.cwd() + "/data/past_exams.js", "utf8");
+  ok(!raw.includes("<span"), "data/past_exams.js holds no HTML tags");
+  ok(!raw.includes("style="), "data/past_exams.js holds no inline styles");
+  let qs = 0, badBlank = 0, strayTag = 0;
+  for (const ex of examData.EXAMS) for (const s of ex.sections) {
+    const all = [...s.completions, ...s.restatements, ...s.texts.flatMap((t) => t.questions)];
+    for (const q of all) {
+      qs++;
+      if (/<span/i.test(q.stem)) badBlank++;
+      if (/<[a-zA-Z\/]/.test(q.stem) || q.options.some((o) => /<[a-zA-Z\/]/.test(o))) strayTag++;
+    }
+  }
+  ok(qs === 285, "all 285 questions scanned", String(qs));
+  ok(badBlank === 0, "no question stem stores a <span> blank", String(badBlank));
+  ok(strayTag === 0, "no tags inside stems or options", String(strayTag));
+}
+
+/* (b) richText escapes first, then paints blanks */
+{
+  const evil = 'People have <span style="color:red">x</span> ____ y & z';
+  const html = textMod.richText(evil);
+  ok(!html.includes("<span style"), "injected style tag is escaped");
+  ok(html.includes("&lt;span"), "angle brackets are escaped");
+  ok((html.match(/<span class="blank">/g) || []).length === 1, "exactly one real blank span is painted");
+  ok(html.includes("&amp;"), "ampersands escaped");
+  const clean = textMod.richText("People have ____ musical instruments.");
+  ok(clean.includes('<span class="blank"></span>'), "blank renders as the styled span");
+}
+
+/* (c) the actual DOM never contains a literal span string */
+{
+  S.resetAll();
+  go("path", { day: 1, view: "exam" });
+  v = document.getElementById("view");
+  const stems = [...v.querySelectorAll(".stem")];
+  ok(stems.length > 0, "daily set rendered stems", String(stems.length));
+  ok(stems.every((n) => !n.textContent.includes("<span")), "no raw <span> text on screen");
+  ok(stems.every((n) => !n.textContent.includes("style=")), "no raw style= text on screen");
+  const scStem = stems.find((n) => n.querySelector(".blank"));
+  ok(!!scStem, "sentence-completion blank is a real element");
+  ok(v.innerHTML.includes('class="blank"'), "blank class present in DOM");
+  // the exam runner and the simulation must be clean too
+  go("exams", { view: "run", examId: "amir-1am", sectionNo: 1 });
+  v = document.getElementById("view");
+  ok([...v.querySelectorAll(".stem")].every((n) => !n.textContent.includes("<span")), "exam runner stems clean");
+  go("sim", { run: { examId: "amir-1am", secs: 0 } });
+  v = document.getElementById("view");
+  ok([...v.querySelectorAll(".stem")].every((n) => !n.textContent.includes("<span")), "simulation stems clean");
+}
+
+/* (d) TTS never receives markup */
+{
+  const spoken = textMod.speakable("People have ____ musical instruments.");
+  ok(!spoken.includes("<") && !spoken.includes(">"), "speakable strips tags");
+  ok(!spoken.includes("____"), "blank is not read as underscores");
+  ok(spoken.includes("..."), "blank becomes a pause", spoken);
+  const spoken2 = textMod.speakable('x <span style="color:red">y</span> ____ z');
+  ok(!/span|style/.test(spoken2), "tag names never reach speechSynthesis", spoken2);
+}
+
+/* ================= BUG 2: timers use official SECONDS ================= */
+{
+  ok(timing.SECS_PER.sc === 45, "SC = 45 s/question");
+  ok(timing.SECS_PER.rs === 90, "RS = 90 s/question");
+  ok(timing.SECS_PER.rc === 900, "RC = 900 s per passage");
+  ok(timing.secsForQuestions([{ kind: "sc" }, { kind: "sc" }]) === 90, "2 SC => 90s");
+  ok(timing.secsForQuestions([{ kind: "rs" }, { kind: "rs" }]) === 180, "2 RS => 180s");
+  ok(timing.secsForQuestions(Array(5).fill({ kind: "rc" })) === 900, "one passage + 5 Qs => 900s");
+  ok(timing.secsForQuestions(Array(10).fill({ kind: "rc" })) === 1800, "two passages => 1800s");
+  // a full 1AM section = 11 SC + 6 RS + 2 passages
+  const sec1 = examData.EXAMS[0].sections[0];
+  const s1 = timing.sectionSeconds(sec1);
+  ok(s1 === 11 * 45 + 6 * 90 + 2 * 900, "1AM §1 = 11·45 + 6·90 + 2·900", `${s1}s`);
+  const d = timing.describe(s1);
+  ok(d.mmss === timing.describe(11 * 45 + 6 * 90 + 2 * 900).mmss, "1AM §1 = 11·45+6·90+2·900", d.mmss);
+  // never the reported 10-second bug
+  ok(timing.sectionSeconds(sec1) > 600, "no full section is under 10 minutes");
+  ok(timing.secsForQuestions([{ kind: "sc" }]) >= 45, "even one question gets >= 45s");
+}
+
+/* daily practice set carries real seconds, not minutes-as-seconds */
+{
+  S.resetAll();
+  const set = S.dailyExamSet(1);
+  ok(typeof set.secs === "number" && set.secs >= 300, "daily set has seconds >= 5 min", `${set.secs}s`);
+  ok(set.minutes === undefined, "misleading 'minutes' field is gone");
+  const recomputed = timing.secsForQuestions(set.parts.flatMap((p) => p.picks.map((x) => x.q)));
+  ok(set.secs === recomputed, "daily set seconds match official pacing", `${set.secs} vs ${recomputed}`);
+  // the panel must show mm:ss, not "10 דקות"
+  go("path", { day: 1, view: "exam" });
+  v = document.getElementById("view");
+  const timerText = txt(v.querySelector(".timer"));
+  ok(/^\d+:\d{2}$/.test(timerText), "timer renders mm:ss", timerText);
+  const [mm, ss] = timerText.split(":").map(Number);
+  ok(mm * 60 + ss === set.secs, "displayed timer equals set.secs", `${timerText} vs ${set.secs}s`);
+  ok(mm >= 5, "timer starts at minutes, not 10 seconds", timerText);
+}
+
+/* pause control exists and freezing works */
+{
+  const btn = byText(".btn", "השהה טיימר");
+  ok(!!btn, "pause-timer button is present in daily practice");
+  click(btn);
+  await wait(30);
+  ok(txt(byText(".btn", "המשך טיימר") || {}) === "▶ המשך טיימר", "button toggles to resume");
+  click(byText(".btn", "המשך טיימר"));
+  await wait(20);
+  ok(!!byText(".btn", "השהה טיימר"), "button toggles back to pause");
+}
+
+/* ================= ENHANCEMENT: 134+ difficulty ================= */
+{
+  const bank = S.questionBank();
+  ok(bank.length === 285, "difficulty-annotated bank covers all questions", String(bank.length));
+  const easy = bank.find((x) => /musical instruments/.test(x.q.stem));
+  ok(easy && S.difficultyBand(easy.difficulty) === "easy", "reported warm-up question ranks easy",
+    String(easy?.difficulty));
+  let appears = 0;
+  S.resetAll();
+  for (let d = 1; d <= 30; d++) {
+    const set = S.dailyExamSet(d);
+    if (set.parts.some((p) => p.picks.some((k) => k.examId === "amir-4am" && k.sectionNo === 2 && k.q.n === 3))) appears++;
+  }
+  ok(appears === 0, "the reported easy question is excluded from 30 daily sets", `${appears} appearances`);
+  S.resetAll();
+  const diffs = [];
+  for (let d = 1; d <= 12; d++) diffs.push(S.dailyExamSet(d).avgDifficulty);
+  const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+  ok(mean > 0.35, "daily sets average medium-hard difficulty", mean.toFixed(2));
+  ok(diffs.every((x) => x > 0.15), "no daily set collapses to all-easy", diffs.map((x) => x.toFixed(2)).join(","));
+}
 
 console.log(`\n———  ${pass} passed · ${fail} failed  ———`);
 process.exit(fail ? 1 : 0);

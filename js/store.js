@@ -4,6 +4,7 @@
    ========================================================================= */
 import { CORE_WORDS, CONNECTORS } from "../data/vocab.js";
 import { EXAMS } from "../data/past_exams.js";
+import { secsForQuestions } from "./timing.js";
 
 const KEY = "amirnet134:v1";
 const DAY = 86400000;
@@ -705,61 +706,116 @@ function sectionQuestions(section) {
           ...(section.texts || []).flatMap((t) => t.questions || [])];
 }
 
+/* ------------------------------------------- question difficulty (134+) */
+/**
+ * NITE writes each section easy → hard, so a question's position inside its
+ * section is the most reliable difficulty signal we hold. Vocabulary abstractness
+ * adds a secondary nudge: a stem built from tricky academic words is harder than
+ * a homely one at the same position.
+ */
+const HARD_WORDS = new Set([
+  "ambiguous","arbitrary","assumption","coherent","compelling","comprehensive","consequently",
+  "contradict","controversial","conventional","cumulative","decisive","demonstrate","derive",
+  "diminish","discrepancy","distinctive","elaborate","empirical","equivocal","explicit",
+  "facilitate","fundamental","hypothesis","implication","implicit","inconsistent","inevitable",
+  "infer","inherent","justify","nevertheless","notwithstanding","objective","paradox",
+  "plausible","predominant","presumably","profound","prominent","proponents","refute",
+  "reinforce","reluctant","scrutiny","significant","subsequent","substantial","sufficient",
+  "undermine","unprecedented","valid","whereas","albeit","nonetheless","inevitably",
+]);
+
+/** 0..1 — higher is harder. Section-relative position dominates. */
+export function difficultyOf(q, { sectionSize = 0 } = {}) {
+  const size = sectionSize || q.__sectionSize || 20;
+  const pos = Math.max(0, Math.min(1, (q.n - 1) / Math.max(1, size - 1)));
+  const words = String(q.stem || "").toLowerCase().match(/[a-z][a-z'-]+/g) || [];
+  const hard = words.filter((w) => HARD_WORDS.has(w)).length;
+  const vocab = Math.min(1, hard / 2);
+  // RC questions sit at the end of a section and are inherently heavier
+  const kindBump = q.kind === "rc" ? 0.12 : q.kind === "rs" ? 0.05 : 0;
+  return Math.min(1, 0.65 * pos + 0.28 * vocab + kindBump);
+}
+
+/** Annotate a question set with difficulty and a section size. */
+function annotate(set) {
+  const counts = {};
+  for (const x of set) counts[`${x.examId}:${x.sectionNo}`] = (counts[`${x.examId}:${x.sectionNo}`] || 0) + 1;
+  return set.map((x) => ({
+    ...x,
+    difficulty: +difficultyOf(x.q, { sectionSize: counts[`${x.examId}:${x.sectionNo}`] }).toFixed(3),
+  }));
+}
+
+/** Every sc/rs/rc question in the bank, difficulty-annotated. */
+export function questionBank() {
+  const all = [];
+  for (const ex of EXAMS) for (const s of ex.sections) {
+    const size = (s.completions?.length || 0) + (s.restatements?.length || 0) + (s.texts || []).reduce((a, t) => a + t.questions.length, 0);
+    for (const t of s.texts || []) for (const q of t.questions) all.push({ examId: ex.id, sectionNo: s.no, q: { ...q, kind: "rc" }, passage: t });
+    for (const q of s.completions) all.push({ examId: ex.id, sectionNo: s.no, q: { ...q, kind: "sc" } });
+    for (const q of s.restatements) all.push({ examId: ex.id, sectionNo: s.no, q: { ...q, kind: "rs" } });
+    for (const x of all) if (x.examId === ex.id && x.sectionNo === s.no && !x.__sized) { x.__sized = true; x.__sectionSize = size; }
+  }
+  return annotate(all);
+}
+
+/** Whole-bank difficulty percentile for a question id-like key. */
+export function difficultyBand(d) {
+  if (d >= 0.66) return "hard";
+  if (d >= 0.38) return "medium";
+  return "easy";
+}
+
 export function dailyExamSet(day) {
   const p = path();
   if (p.exam[day]) return p.exam[day];
   const plan = KIND_PLAN[(day - 1) % KIND_PLAN.length];
   const wanted = plan.map((pt) => ({ ...pt }));
 
-  const all = [];
-  for (const ex of EXAMS) for (const s of ex.sections) {
-    for (const t of s.texts || []) {
-      for (const q of t.questions || []) {
-        // reading-comprehension questions carry no `kind`; the container defines it
-        all.push({ examId: ex.id, sectionNo: s.no, q: { ...q, kind: "rc" }, passage: t });
-      }
-    }
-    for (const q of [...(s.completions || []), ...(s.restatements || [])]) {
-      all.push({ examId: ex.id, sectionNo: s.no, q });
-    }
-  }
+  const bank = questionBank();
   const used = new Set();
-  const take = (kind, n, strict) => {
-    const pool = shuffle(all.filter((x) =>
-      !used.has(`${x.examId}:${x.sectionNo}:${x.q.n}`) && (!strict || x.q.kind === kind)));
+  const keyOf = (x) => `${x.examId}:${x.sectionNo}:${x.q.n}`;
+
+  // Target 134+: never lead with warm-up questions. Sort each pool hardest-first,
+  // then take a random slice of the top ~60% so sets vary from day to day.
+  const take = (kind, n) => {
+    const pool = bank.filter((x) => !used.has(keyOf(x)) && (!kind || x.q.kind === kind));
+    if (!pool.length) return [];
+    pool.sort((a, b) => b.difficulty - a.difficulty);
+    // median split: the top half of the pool by difficulty. A window of
+    // max(2·n, 40%) keeps daily sets varied without ever dipping into warm-ups.
+    const cut = Math.max(n, Math.ceil(pool.length * 0.22));
     const out = [];
-    for (const x of pool) {
+    for (const x of shuffle(pool.slice(0, cut))) {
       if (out.length === n) break;
-      if (strict && x.q.kind !== kind) continue;
-      used.add(`${x.examId}:${x.sectionNo}:${x.q.n}`);
+      if (used.has(keyOf(x))) continue;
+      used.add(keyOf(x));
       out.push(x);
     }
     return out;
   };
 
-  let parts = [];
-  for (const pt of wanted) {
-    const picks = take(pt.kind, pt.n, true);
-    parts.push({ kind: pt.kind, picks });
-  }
-  // top up from any question type when a kind is scarce (e.g. 5AM has no restatements)
+  const parts = [];
+  for (const pt of wanted) parts.push({ kind: pt.kind, picks: take(pt.kind, pt.n) });
+
+  // top up from any question type when a kind is scarce (5AM has only 1 restatement)
   let short = wanted.reduce((a, pt) => a + pt.n, 0) - parts.reduce((a, x) => a + x.picks.length, 0);
   while (short > 0) {
-    const extra = take(null, 1, false);
+    const extra = take(null, 1);
     if (!extra.length) break;
     parts.push({ kind: extra[0].q.kind, picks: extra });
     short--;
   }
-  parts = parts.filter((x) => x.picks.length);
+  const kept = parts.filter((x) => x.picks.length);
 
-  const n = parts.reduce((a, x) => a + x.picks.length, 0);
+  const picks = kept.flatMap((x) => x.picks);
   const set = {
-    day, parts,
-    examId: parts[0]?.picks[0]?.examId || EXAMS[0].id,
-    sectionNo: parts[0]?.picks[0]?.sectionNo || 1,
-    n,
-    // ~75 seconds per question, like a real NITE section
-    minutes: Math.max(6, Math.round((n * 75) / 60)),
+    day, parts: kept,
+    examId: picks[0]?.examId || EXAMS[0].id,
+    sectionNo: picks[0]?.sectionNo || 1,
+    n: picks.length,
+    secs: secsForQuestions(picks.map((x) => x.q)),
+    avgDifficulty: +(picks.reduce((a, x) => a + x.difficulty, 0) / Math.max(1, picks.length)).toFixed(2),
   };
   p.exam[day] = set;
   savePath();

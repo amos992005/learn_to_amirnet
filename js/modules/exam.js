@@ -4,6 +4,8 @@
 import * as S from "../store.js";
 import { EXAMS, ATTRIBUTION } from "../../data/past_exams.js";
 import { el, toast, fmtTime, pct, speak, modal } from "../ui.js";
+import { richNode, speakable } from "../text.js";
+import { sectionSeconds, describe } from "../timing.js";
 
 // share with dashboard without a circular import
 if (typeof window !== "undefined") window.__EXAMS__ = EXAMS;
@@ -40,8 +42,9 @@ function renderHub(root, go) {
             const p = st.exams[e.id]?.[s.no];
             return el("button", {
               class: `btn sm ${p?.doneAt ? "green" : ""}`,
+              title: `${sectionQ(s).length} שאלות · ${describe(sectionSeconds(s)).he}`,
               onclick: () => go("exams", { view: "run", examId: e.id, sectionNo: s.no }),
-            }, `פרק ${s.no}${p?.doneAt ? " ✓" : ""}`);
+            }, `פרק ${s.no} · ${describe(sectionSeconds(s)).mmss}${p?.doneAt ? " ✓" : ""}`);
           })),
         el("div", { class: "bar", style: "margin-top:12px" },
           el("i", { style: `width:${pct(done, e.sections.length)}%;background:linear-gradient(90deg,var(--brand),var(--accent))` })),
@@ -89,11 +92,14 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
   const qs = sectionQ(section).filter((q) => !only || q.kind === only);
   const answers = {};
   const flags = new Set();
-  let deadline = timed ? Date.now() + timed * 1000 : 0;
+  // `timed` is SECONDS. When the caller passes 0, use the official NITE pacing
+  // for exactly these questions — never a bare number of seconds for a full test.
+  const totalSecs = timed > 0 ? timed : sectionSeconds(section, only || null);
+  let deadline = Date.now() + totalSecs * 1000;
   let tStart = Date.now();
   let tickTimer = null;
 
-  const timerEl = el("span", { class: "timer" }, timed ? fmtTime(timed) : "—");
+  const timerEl = el("span", { class: "timer" }, fmtTime(totalSecs));
 
   const qnav = el("div", { class: "qnav" });
   const qContainer = el("div", { class: "qlist" });
@@ -153,7 +159,7 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
   }
 
   function updateTimer() {
-    if (!timed) return;
+    if (!totalSecs) return;
     const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
     timerEl.textContent = fmtTime(left);
     timerEl.className = "timer" + (left < 60 ? " danger" : left < 300 ? " warn" : "");
@@ -182,7 +188,7 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
     let correct = 0;
     for (const q of qs) if (answers[q.n] === q.ans) correct++;
     S.saveExamSection(examId, sectionNo, {
-      answers, correct, total: qs.length, secs: Math.round((Date.now() - tStart) / 1000), only: only || null, timed,
+      answers, correct, total: qs.length, secs: Math.round((Date.now() - tStart) / 1000), only: only || null, timed: totalSecs,
     });
     go("exams", { view: "review", examId, sectionNo, only });
   }
@@ -198,7 +204,7 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
     layout);
   layout.append(...(only === "rc" ? [passageCol] : []), qContainer);
   drawQuestions(); drawNav(); drawPassage();
-  if (timed) { tickTimer = setInterval(updateTimer, 500); updateTimer(); }
+  if (totalSecs) { tickTimer = setInterval(updateTimer, 500); updateTimer(); }
 }
 
 /* --------------------------------------------------------------- review */
@@ -221,7 +227,8 @@ function reviewSection(root, go, { examId, sectionNo, only }) {
         el("div", { style: "font-weight:800" }, `תחקור · ${exam.label.split("—")[1] || exam.id} · פרק ${sectionNo}`),
         el("div", { class: "tiny dim" },
           `${correct}/${qs.length} נכונות (${pct(correct, qs.length)}%)` +
-          (isPracticeMode ? " · תרגול ממוקד — ללא אומדן ציון" : ` · אומדן NITE ≈ ${score}`)))),
+          (isPracticeMode ? " · תרגול ממוקד — ללא אומדן ציון" : ` · אומדן NITE ≈ ${score}`) +
+          (prog.timed ? ` · זמן רשמי ${describe(prog.timed).mmss}` : "")))),
     el("div", { class: "row", style: "gap:8px" },
       isPracticeMode ? el("span", { class: "pill brand" }, "תרגול ממוקד") : el("span", { class: `pill ${ex.color}` }, ex.label),
       el("button", { class: "btn sm", onclick: () => go("exams", { view: "run", examId, sectionNo }) }, "נסה שוב")));
@@ -253,16 +260,16 @@ function reviewSection(root, go, { examId, sectionNo, only }) {
           el("span", { class: `pill ${ok ? "green" : chosen === undefined ? "yellow" : "red"}` },
             ok ? "נכון" : chosen === undefined ? "לא נענה" : "שגוי")),
         el("div", { class: "row", style: "gap:6px" },
-          el("button", { class: "icbtn", title: "הקראה", onclick: () => speak(q.stem) }, "🔊"),
+          el("button", { class: "icbtn", title: "הקראה", onclick: () => speak(speakable(q.stem)) }, "🔊"),
           el("button", { class: "icbtn", title: "שמור מילה לחפיסת 🔴", onclick: () => saveWordFromStem(q.stem) }, "➕"))),
-      el("div", { class: "stem", html: wordify(q.stem) }),
+      richNode(q.stem, { class: "stem" }),
       el("div", {}, q.options.map((opt, k) => {
         let cls = "opt locked";
         if (k === q.ans) cls += " correct";
         else if (k === chosen) cls += " wrong";
         return el("div", { class: cls },
           el("span", { class: "n" }, String(k + 1)),
-          el("span", { class: "o", html: wordify(opt) }));
+          el("span", { class: "o", html: richNode(opt).innerHTML }));
       })),
       el("div", { class: "explain" }, q.explain));
     list.append(item);
@@ -314,11 +321,6 @@ function saveWordFromStem(stem) {
         e.currentTarget.disabled = true;
       } }, w))));
   modal({ title: "הוספת מילה לחפיסה", body, actions: [{ label: "סגור", class: "ghost" }] });
-}
-
-function wordify(text) {
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  return esc(text).replace(/____/g, '<span style="display:inline-block;min-width:70px;border-bottom:2px solid var(--brand);vertical-align:baseline"></span>');
 }
 
 export function scoreGauge(score, { label = "אומדן NITE · פטור ב-134", big } = {}) {

@@ -3,10 +3,10 @@
    ========================================================================= */
 import * as S from "../store.js";
 import { EXAMS } from "../../data/past_exams.js";
-import { el, fmtTime, pct, toast, modal } from "../ui.js";
+import { el, fmtTime, pct, toast, modal, speak } from "../ui.js";
 import { scoreGauge } from "./exam.js";
-
-const SECTION_SECS = 25 * 60;   // NITE Amir: 25 minutes per section
+import { richNode, speakable } from "../text.js";
+import { sectionSeconds, describe } from "../timing.js";
 
 const sectionQ = (s) => [
   ...s.completions.map((q) => ({ ...q, kind: "sc" })),
@@ -32,9 +32,9 @@ function picker(root, go) {
         return el("div", { class: "card" },
           el("div", { style: "font-weight:800" }, e.label),
           el("div", { class: "tiny dim", style: "margin-top:2px" },
-            `${e.sections.length} פרקים · ${total} שאלות · ${Math.round((e.sections.length * SECTION_SECS) / 60)} דקות`),
+            `${e.sections.length} פרקים · ${total} שאלות · ${describe(examSecs(e)).he}`),
           el("div", { class: "row", style: "margin-top:12px" },
-            el("button", { class: "btn primary", onclick: () => go("sim", { run: { examId: e.id, secs: SECTION_SECS } }) }, "▶ התחל סימולציה"),
+            el("button", { class: "btn primary", onclick: () => go("sim", { run: { examId: e.id, secs: examSecs(e) } }) }, "▶ התחל סימולציה"),
             el("button", { class: "btn sm ghost", onclick: () => go("sim", { run: { examId: e.id, secs: 0 } }) }, "מצב ללא טיימר")));
       })),
     el("div", { class: "card", style: "margin-top:16px" },
@@ -47,6 +47,11 @@ function picker(root, go) {
 }
 
 /* ------------------------------------------------------------------ run */
+/** Official pacing for a whole exam, summed per section (seconds). */
+function examSecs(e) {
+  return e.sections.reduce((a, s) => a + sectionSeconds(s), 0);
+}
+
 function runSim(root, go, { examId, secs }) {
   const exam = EXAMS.find((e) => e.id === examId);
   const sections = exam.sections;
@@ -60,9 +65,11 @@ function runSim(root, go, { examId, secs }) {
     const qs = sectionQ(section);
     const answers = {};
     const t0 = Date.now();
-    const deadline = secs ? Date.now() + secs * 1000 : 0;
+    // secs === 0 means "untimed mode"; otherwise pace this section officially
+    const secLen = secs ? (secs > 0 ? sectionSeconds(section) : 0) : 0;
+    const deadline = secLen ? Date.now() + secLen * 1000 : 0;
 
-    const timerEl = el("span", { class: "timer" }, secs ? fmtTime(secs) : "∞");
+    const timerEl = el("span", { class: "timer" }, secLen ? fmtTime(secLen) : "∞");
     const qnav = el("div", { class: "qnav" });
     const list = el("div", { class: "qlist" });
     const passageCol = el("div", { class: "passage-col" });
@@ -101,7 +108,7 @@ function runSim(root, go, { examId, secs }) {
         el("div", { class: "row", style: "margin-bottom:6px;gap:6px" },
           el("span", { class: "pill" }, `שאלה ${q.n}`),
           el("span", { class: "pill", style: "font-size:10px" }, { sc: "השלמה", rs: "ניסוח", rc: "קריאה" }[q.kind])),
-        el("div", { class: "stem", html: q.stem.replace(/____/g, '<span style="display:inline-block;min-width:60px;border-bottom:2px solid var(--brand)"></span>') }),
+        richNode(q.stem, { class: "stem" }),
         el("div", {}, q.options.map((opt, k) =>
           el("button", { class: "opt", onclick: (e) => {
             answers[q.n] = k;
@@ -112,7 +119,7 @@ function runSim(root, go, { examId, secs }) {
     }
     drawNav();
 
-    if (secs) {
+    if (secLen) {
       tick = setInterval(() => {
         const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
         timerEl.textContent = fmtTime(left);
