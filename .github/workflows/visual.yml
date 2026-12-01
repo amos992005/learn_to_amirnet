@@ -14,10 +14,22 @@ jobs:
         with: { node-version: 20 }
       - run: npm i playwright@1.48.2 --no-save && npx playwright install --with-deps chromium
       - run: node scripts/visual.mjs
-      - name: Commit screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: raw/shot_*.png
+      # screenshots are review artefacts, not app source: publish them to the
+      # orphan "screens" branch so they never conflict between feature branches.
+      - name: Publish screenshots
         run: |
+          set -e
           git config user.name "visual-bot"
           git config user.email "visual-bot@users.noreply.github.com"
+          git checkout -q --orphan screens-tmp
+          git rm -rq --cached . || true
           git add -f raw/shot_*.png
-          git commit -m "chore: screenshots [skip ci]" || echo "no change"
-          git push
+          git commit -qm "screenshots ${GITHUB_SHA::7}"
+          git branch -f screens HEAD
+          git checkout -qf screens
+          git push -qf origin screens
