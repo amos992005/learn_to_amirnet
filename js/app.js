@@ -93,7 +93,7 @@ function renderRoute() {
 }
 
 const SUBTITLES = {
-  dashboard: "התוכנית שלך לפטור ב-35 יום",
+  dashboard: "המסלול היומי שלך לפטור ב-134",
   vocab: "EN → HE · זיהוי פסיבי בלבד",
   study: "",
   path: "3 שלבים ביום · קבוצות של 10 · 100% לפני שמתקדמים",

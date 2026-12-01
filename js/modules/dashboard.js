@@ -10,7 +10,6 @@ export function render(root, go) {
   const counts = S.statusCounts();
   const due = S.dueCounts();
   const day = S.currentDay();
-  const plan = S.PLAN[Math.min(day, S.PLAN.length) - 1] || S.PLAN[0];
   const dayWords = S.dayWords(day);
   const chunks = S.dayChunks(day);
   const meta = S.dayMeta(day);
@@ -54,7 +53,8 @@ export function render(root, go) {
   /* -------- today's three stages -------- */
   const pool = S.cumulativePool(day);
   const s1 = S.stage1Ready(day) || meta.s1;
-  const s2 = meta.s2 || pool.length === 0;
+  const s2 = meta.s2;
+  const s2na = pool.length === 0;
   const s3 = meta.s3;
   const stageRow = el("div", { class: "stage-strip", style: "margin-top:16px" },
     stageTile(1, "שלב 1 · קבוצות של 10", `${doneChunks}/${chunks.length} קבוצות · מבחן מסכם ${meta.s1 ? "✅" : "ממתין"}`,
@@ -62,7 +62,9 @@ export function render(root, go) {
         const c = chunks.find((x) => !x.done) || chunks[0];
         go("path", { day, view: c.done ? "boss" : "chunk", idx: c.idx });
       }),
-    stageTile(2, "שלב 2 · מבחן מצטבר מתחלף", pool.length ? `${Math.min(pool.length, st.settings.cumulativeSize || 30)} מתוך ${pool.length} מילים מימים קודמים` : "נפתח ביום 2", s2, "פתח", () => go("path", { day, view: "cumulative" })),
+    stageTile(2, "שלב 2 · מבחן מצטבר מתחלף",
+      s2na ? "נפתח ביום 2 — אחרי יום ראשון שלם" : `${Math.min(pool.length, st.settings.cumulativeSize || 30)} מתוך ${pool.length} מילים מימים קודמים`,
+      s2, s2na ? "לא רלוונטי היום" : "פתח", () => go("path", { day, view: "cumulative" }), s2na),
     stageTile(3, "שלב 3 · שאלות אמיתיות", `${S.dailyExamSet(day).n} שאלות · ${S.dailyExamSet(day).minutes} דקות`, s3, "פתח", () => go("path", { day, view: "exam" })));
 
   /* -------- stat row -------- */
@@ -123,32 +125,43 @@ export function render(root, go) {
   /* -------- plan -------- */
   const planCard = el("div", { class: "card", style: "margin-top:16px" },
     el("div", { class: "spread", style: "margin-bottom:10px" },
-      el("h2", { class: "sec", style: "margin:0" }, "🗓 תוכנית 35 יום"),
-      el("button", { class: "btn sm ghost", onclick: () => go("plan") }, "לתוכנית המלאה")),
-    el("div", { class: "plan" }, S.PLAN.slice(Math.max(0, day - 2), Math.min(35, day + 2)).map((d) => dayRow(d, day, st))),
-  );
+      el("h2", { class: "sec", style: "margin:0" }, "🗓 ימי המסלול"),
+      el("span", { class: "small muted" }, `${S.pathCards().length} כרטיסים ÷ ${S.quota()} = ${S.maxPathDay()} ימים`)),
+    el("div", { class: "plan" },
+      S.dayAssignment().slice(Math.max(0, day - 2), day + 2).map((d) => pathDayRow(d.day))));
 
   root.append(hero, stageRow);
   if (S.isDayComplete(day)) root.append(celebrateInline(go, day));
   root.append(stats, breakdown, queues, planCard);
 }
 
-function stageTile(n, title, sub, done, cta, onClick) {
-  return el("button", { class: `stage ${done ? "done" : ""}`, onclick: onClick },
+function stageTile(n, title, sub, done, cta, onClick, na = false) {
+  return el("button", { class: `stage ${done ? "done" : ""} ${na ? "na" : ""}`, disabled: na, onclick: onClick },
     el("div", { class: "row", style: "gap:9px" },
       el("span", { class: "stage-badge" }, done ? "✓" : String(n)),
       el("div", {}, el("div", { class: "t" }, title), el("div", { class: "c" }, sub))),
     el("div", { class: "stage-cta" }, done ? "✅ הושלם" : cta));
 }
 
-function dayRow(d, current, st) {
-  const done = !!st.plan?.[d.i] || S.isDayComplete(d.i);
-  const isToday = d.i === current;
-  return el("div", { class: `day ${isToday ? "today" : ""} ${done ? "done" : ""}`, style: "cursor:pointer",
-    onclick: () => window.__amirnet.go("path", { day: d.i }) },
-    el("div", { class: "num" }, el("b", {}, String(d.i)), el("span", {}, isToday ? "היום" : "יום")),
-    el("div", { class: "grow" }, el("div", { class: "t" }, d.title), el("div", { class: "d" }, d.sub)),
-    el("span", { class: "check" }, "✓"));
+function pathDayRow(dayNo) {
+  const words = S.dayWords(dayNo);
+  const chunks = S.dayChunks(dayNo);
+  const doneChunks = chunks.filter((c) => c.done).length;
+  const done = S.isDayComplete(dayNo);
+  const isToday = dayNo === S.currentDay();
+  const locked = dayNo > S.currentDay();
+  return el("div", {
+    class: `day ${isToday ? "today" : ""} ${done ? "done" : ""}`,
+    style: `cursor:${locked ? "not-allowed" : "pointer"};${locked ? "opacity:.5" : ""}`,
+    onclick: () => { if (!locked) window.__amirnet.go("path", { day: dayNo }); },
+  },
+    el("div", { class: "num" }, el("b", {}, String(dayNo)), el("span", {}, isToday ? "היום" : "יום")),
+    el("div", { class: "grow" },
+      el("div", { class: "t" }, `${words.length} מילים · ${chunks.length} קבוצות של ${S.CHUNK_SIZE}`),
+      el("div", { class: "d" },
+        `${doneChunks}/${chunks.length} קבוצות · מבחן מסכם ${S.dayMeta(dayNo).s1 ? "✅" : "—"} · ` +
+        `מצטבר ${dayNo === 1 ? "—" : S.dayMeta(dayNo).s2 ? "✅" : "—"} · שאלות ${S.dayMeta(dayNo).s3 ? "✅" : "—"}`)),
+    el("span", { class: `check ${done ? "on" : ""}` }, "✓"));
 }
 
 function stat(icon, label, value, desc, color) {
