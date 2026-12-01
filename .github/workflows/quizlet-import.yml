@@ -1,0 +1,29 @@
+name: Quizlet Import
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/quizlet-import.yml'
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Quizlet set 505425269
+        run: |
+          mkdir -p raw
+          for p in 1 2 3 4 5 6; do
+            curl -sL --max-time 60 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" \
+              "https://quizlet.com/webapi/3.4/studiable-item-documents?filters%5BstudiableContainerId%5D=505425269&filters%5BstudiableContainerType%5D=1&perPage=250&page=$p" \
+              -o "raw/page$p.json"
+            echo "page $p: $(wc -c < raw/page$p.json) bytes"
+          done
+      - name: Commit raw
+        run: |
+          git config user.name "quizlet-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add raw
+          git commit -m "chore: raw quizlet dump" || echo "nothing"
+          git push
