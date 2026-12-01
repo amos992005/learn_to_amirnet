@@ -3,6 +3,7 @@
    Amirnet 134
    ========================================================================= */
 import { CORE_WORDS, CONNECTORS } from "../data/vocab.js";
+import { EXAMS } from "../data/past_exams.js";
 
 const KEY = "amirnet134:v1";
 const DAY = 86400000;
@@ -37,6 +38,8 @@ const defaultState = () => ({
     planStart: todayISO(),
     dailyGoal: 60,
     reflexSeconds: 4,
+    dailyQuota: 30,
+    cumulativeSize: 30,
     sound: true,
     ttsRate: 0.95,
     name: "",
@@ -49,6 +52,7 @@ const defaultState = () => ({
   plan: {},         // dayIndex -> true
   flags: {},        // examId:sectionNo -> {questionNo:true}
   lastSession: null,
+  path: null,       // daily mastery path (see path engine below)
 });
 
 let state = load();
@@ -261,6 +265,30 @@ export function buildReflexQuestions(cards, n = 12) {
   });
 }
 
+/** Build EN→HE multiple-choice questions: shuffled questions + shuffled distinct options. */
+export function buildQuizQuestions(cards, { pool = null } = {}) {
+  const src = pool && pool.length >= 8 ? pool : allCards();
+  const usedHe = new Set();
+  return shuffle(cards).map((card) => {
+    const seen = new Set([normEn(card.he)]);
+    usedHe.forEach((h) => { if (seen.size < 3) seen.add(h); });
+    const candidates = shuffle(src.filter((c) => !seen.has(normEn(c.he)) && normEn(c.en) !== normEn(card.en)));
+    const distractors = [];
+    for (const d of candidates) {
+      if (distractors.length >= 3) break;
+      if (seen.has(normEn(d.he))) continue;
+      seen.add(normEn(d.he));
+      distractors.push(d);
+    }
+    const opts = shuffle([card, ...distractors]);
+    return {
+      id: card.id, en: card.en, he: card.he, ex: card.ex, pos: card.pos,
+      options: opts.map((o) => o.he),
+      ans: opts.findIndex((o) => o.id === card.id),
+    };
+  });
+}
+
 /* -------------------------------------------------------------- exams */
 export function examProgress(examId) {
   return state.exams[examId] || {};
@@ -419,6 +447,355 @@ export function importCode(code) {
   save(true);
   emit("reset");
   return { cards: Object.keys(state.cards).length, imported: Object.keys(state.imported).length };
+}
+
+/* =========================================================================
+   DAILY MASTERY PATH ENGINE
+   -------------------------------------------------------------------------
+   Day N  ->  fixed slice of `dailyQuota` words (default 30, divisible by 10)
+   Stage 1: chunks of 10 -> learn -> 10/10 quiz -> next chunk -> end-of-day boss
+   Stage 2: cumulative rotating quiz over previous days (count/mistake aware)
+   Stage 3: daily real-exam practice set from data/past_exams.js
+   ========================================================================= */
+
+export const CHUNK_SIZE = 10;
+
+/** Canonical study order: core alphabetically, then VIP connectors. */
+export function pathCards() {
+  const byEn = (a, b) => a.en.localeCompare(b.en, "en");
+  const core = allCards().filter((c) => c.deck === "core").sort(byEn);
+  const conn = allCards().filter((c) => c.deck === "connectors").sort(byEn);
+  const extra = allCards().filter((c) => c.deck === "imported" && c.he && !/^\(/.test(c.he)).sort(byEn);
+  return [...core, ...conn, ...extra];
+}
+
+export function quota() {
+  const q = Math.round((state.settings.dailyQuota || 30) / CHUNK_SIZE) * CHUNK_SIZE;
+  return Math.max(10, Math.min(100, q));
+}
+
+/** Day 1..N -> card ids. Deterministic: same bank => same day assignment. */
+export function dayAssignment() {
+  const cards = pathCards();
+  const q = quota();
+  const days = [];
+  for (let i = 0; i < cards.length; i += q) {
+    days.push({ day: days.length + 1, ids: cards.slice(i, i + q).map((c) => c.id) });
+  }
+  return days;
+}
+
+export const maxPathDay = () => Math.max(1, dayAssignment().length);
+
+export function dayWords(day) {
+  const a = dayAssignment().find((d) => d.day === day);
+  return a ? a.ids.map((id) => cardById(id)).filter(Boolean) : [];
+}
+
+/* ------------------------------------------------------------- state */
+function freshPath() {
+  return {
+    version: 2,
+    quota: quota(),
+    chunks: {},   // "day:chunkIdx" -> true (quiz passed 10/10)
+    days: {},     // day -> { s1, s2, s3, done, at }
+    words: {},    // id -> { cc: cumulativeQuizCount, mc: mistakeCount, last: "ok"|"miss", at }
+    cumul: {},    // day -> [ids] frozen selection for that day
+    exam: {},     // day -> { examId, sectionNo, parts:[...] }
+    stats: { chunkQuizzes: 0, cumulativeQuizzes: 0, bossQuizzes: 0, examSets: 0 },
+  };
+}
+
+export function path() {
+  if (!state.path || typeof state.path !== "object") state.path = freshPath();
+  const p = state.path;
+  // migrate / repair light shapes
+  p.chunks = p.chunks || {}; p.days = p.days || {}; p.words = p.words || {};
+  p.cumul = p.cumul || {}; p.exam = p.exam || {}; p.stats = p.stats || freshPath().stats;
+  return p;
+}
+
+export function savePath() { save(true); emit("path"); }
+
+/** Called when quota or the bank changed: re-derive day mappings, keep progress by card id. */
+export function shiftPath() {
+  const p = path();
+  p.quota = quota();
+  p.cumul = {};    // selections were tied to the previous mapping
+  p.exam = {};
+  savePath();
+}
+
+export function dayMeta(day) {
+  const p = path();
+  const d = p.days[day] || {};
+  return {
+    day,
+    s1: !!d.s1, s2: !!d.s2, s3: !!d.s3, done: !!d.done,
+    startedAt: d.at || null,
+  };
+}
+
+export function markStage(day, stage, value = true) {
+  const p = path();
+  p.days[day] = p.days[day] || {};
+  p.days[day][stage] = value;
+  if (stage === "s1" && value) p.days[day].s1At = Date.now();
+  if (stage === "s2" && value) p.days[day].s2At = Date.now();
+  if (stage === "s3" && value) p.days[day].s3At = Date.now();
+  savePath();
+  return p.days[day];
+}
+
+/** All three stages done -> day complete -> next day unlocks. */
+export function completeDayIfReady(day) {
+  const m = dayMeta(day);
+  const s2ok = m.s2 || cumulativePool(day).length === 0;   // day 1 has nothing to rotate
+  if (m.s1 && s2ok && m.s3 && !m.done) {
+    path().days[day].done = true;
+    path().days[day].doneAt = Date.now();
+    state.plan = state.plan || {};
+    state.plan[day] = true;
+    savePath();
+    emit("plan");
+    return true;
+  }
+  return false;
+}
+
+/** First day that is not 100% complete (capped by available days). */
+export function currentDay() {
+  const max = maxPathDay();
+  const p = path();
+  for (let d = 1; d <= max; d++) if (!p.days[d]?.done) return d;
+  return max;
+}
+
+export const isDayUnlocked = (day) => day <= currentDay();
+export const isDayComplete = (day) => !!path().days[day]?.done;
+export const completedDays = () => Object.keys(path().days).filter((d) => path().days[d].done).map(Number).sort((a, b) => a - b);
+
+/* --------------------------------------------------- stage 1: chunks */
+export function dayChunks(day) {
+  const words = dayWords(day);
+  const p = path();
+  const out = [];
+  for (let i = 0; i < words.length; i += CHUNK_SIZE) {
+    const idx = i / CHUNK_SIZE;
+    const cards = words.slice(i, i + CHUNK_SIZE);
+    out.push({
+      idx, no: idx + 1, day, cards,
+      key: `${day}:${idx}`,
+      done: !!p.chunks[`${day}:${idx}`],
+    });
+  }
+  return out;
+}
+
+export function chunkDone(day, idx) { return !!path().chunks[`${day}:${idx}`]; }
+
+export function markChunkDone(day, idx) {
+  path().chunks[`${day}:${idx}`] = true;
+  path().stats.chunkQuizzes = (path().stats.chunkQuizzes || 0) + 1;
+  for (const c of (dayChunks(day)[idx]?.cards || [])) grade(c.id, 3);
+  savePath();
+}
+
+export function unmarkChunk(day, idx) { delete path().chunks[`${day}:${idx}`]; savePath(); }
+
+/** Next chunk to study in a day, or null when the day's chunks are all done. */
+export function nextChunk(day) {
+  const cs = dayChunks(day);
+  return cs.find((c) => !c.done) || null;
+}
+
+export const chunksDoneCount = (day) => dayChunks(day).filter((c) => c.done).length;
+
+/** Stage 1 is complete when every chunk is ✅ (or the day has no words). */
+export function stage1Ready(day) {
+  const cs = dayChunks(day);
+  return cs.length > 0 && cs.every((c) => c.done);
+}
+
+export function recordWordResult(id, correct) {
+  const p = path();
+  p.words[id] = p.words[id] || { cc: 0, mc: 0, last: null, at: 0 };
+  const w = p.words[id];
+  if (correct) reflexResult(id, true); else { reflexResult(id, false); w.mc = (w.mc || 0) + 1; }
+  w.last = correct ? "ok" : "miss";
+  w.at = Date.now();
+  savePath();
+}
+
+/* ------------------------------------------- stage 2: cumulative quiz */
+/** Every card from days completed strictly before `day`. */
+export function cumulativePool(day) {
+  const out = [];
+  for (const d of completedDays()) {
+    if (d >= day) continue;
+    for (const c of dayWords(d)) out.push(c);
+  }
+  return out;
+}
+
+export function cumulativeSelection(day) {
+  const p = path();
+  if (p.cumul[day]) return p.cumul[day].map((id) => cardById(id)).filter(Boolean);
+  const size = Math.max(10, Math.min(50, state.settings.cumulativeSize || 30));
+  const learned = cumulativePool(day);
+  if (!learned.length) return [];
+  const score = (c) => {
+    const w = p.words[c.id] || {};
+    return { cc: w.cc || 0, mc: w.mc || 0 };
+  };
+  // tier 1: least cumulative exposures · tier 2: more mistakes · tier 3: longest since seen
+  const sorted = learned.slice().sort((a, b) => {
+    const A = score(a), B = score(b);
+    if (A.cc !== B.cc) return A.cc - B.cc;
+    if (A.mc !== B.mc) return B.mc - A.mc;
+    return (p.words[a.id]?.at || 0) - (p.words[b.id]?.at || 0);
+  });
+  const take = sorted.slice(0, size);
+  // slight randomization inside the lowest tier only
+  const lowest = take.length ? score(take[take.length - 1]).cc : 0;
+  const low = take.filter((c) => score(c).cc === lowest);
+  const rest = take.filter((c) => score(c).cc !== lowest);
+  const picked = [...shuffle(low), ...rest].slice(0, size).map((c) => c.id);
+  p.cumul[day] = picked;
+  savePath();
+  return picked.map((id) => cardById(id)).filter(Boolean);
+}
+
+export function recordCumulative(day, results) {
+  // results: [{ id, correct }]
+  const p = path();
+  for (const r of results) {
+    if (!r || !r.id) continue;
+    p.words[r.id] = p.words[r.id] || { cc: 0, mc: 0, last: null, at: 0 };
+    p.words[r.id].cc = (p.words[r.id].cc || 0) + 1;
+    p.words[r.id].last = r.correct ? "ok" : "miss";
+    p.words[r.id].at = Date.now();
+    if (!r.correct) p.words[r.id].mc = (p.words[r.id].mc || 0) + 1;
+  }
+  p.stats.cumulativeQuizzes = (p.stats.cumulativeQuizzes || 0) + 1;
+  savePath();
+}
+
+export function cumulativeCoverage() {
+  const p = path();
+  const learned = [];
+  for (const d of completedDays()) for (const c of dayWords(d)) learned.push(c.id);
+  const seen = learned.filter((id) => (p.words[id]?.cc || 0) > 0).length;
+  return { learned: learned.length, tested: seen };
+}
+
+/* --------------------------------------------- stage 3: daily exam set */
+const KIND_PLAN = [
+  [{ kind: "sc", n: 4 }, { kind: "rs", n: 4 }],   // 8 — the classic mini-section
+  [{ kind: "rc", n: 5 }],                          // 5 — one unseen passage
+  [{ kind: "sc", n: 3 }, { kind: "rs", n: 3 }],    // 6
+  [{ kind: "sc", n: 5 }],                          // 5
+  [{ kind: "rc", n: 5 }],                          // 5
+  [{ kind: "rs", n: 5 }],                          // 5
+  [{ kind: "sc", n: 4 }, { kind: "rc", n: 5 }],    // 9
+];
+
+function sectionQuestions(section) {
+  return [...(section.completions || []), ...(section.restatements || []),
+          ...(section.texts || []).flatMap((t) => t.questions || [])];
+}
+
+export function dailyExamSet(day) {
+  const p = path();
+  if (p.exam[day]) return p.exam[day];
+  const plan = KIND_PLAN[(day - 1) % KIND_PLAN.length];
+  const wanted = plan.map((pt) => ({ ...pt }));
+
+  const all = [];
+  for (const ex of EXAMS) for (const s of ex.sections) {
+    for (const t of s.texts || []) {
+      for (const q of t.questions || []) {
+        // reading-comprehension questions carry no `kind`; the container defines it
+        all.push({ examId: ex.id, sectionNo: s.no, q: { ...q, kind: "rc" }, passage: t });
+      }
+    }
+    for (const q of [...(s.completions || []), ...(s.restatements || [])]) {
+      all.push({ examId: ex.id, sectionNo: s.no, q });
+    }
+  }
+  const used = new Set();
+  const take = (kind, n, strict) => {
+    const pool = shuffle(all.filter((x) =>
+      !used.has(`${x.examId}:${x.sectionNo}:${x.q.n}`) && (!strict || x.q.kind === kind)));
+    const out = [];
+    for (const x of pool) {
+      if (out.length === n) break;
+      if (strict && x.q.kind !== kind) continue;
+      used.add(`${x.examId}:${x.sectionNo}:${x.q.n}`);
+      out.push(x);
+    }
+    return out;
+  };
+
+  let parts = [];
+  for (const pt of wanted) {
+    const picks = take(pt.kind, pt.n, true);
+    parts.push({ kind: pt.kind, picks });
+  }
+  // top up from any question type when a kind is scarce (e.g. 5AM has no restatements)
+  let short = wanted.reduce((a, pt) => a + pt.n, 0) - parts.reduce((a, x) => a + x.picks.length, 0);
+  while (short > 0) {
+    const extra = take(null, 1, false);
+    if (!extra.length) break;
+    parts.push({ kind: extra[0].q.kind, picks: extra });
+    short--;
+  }
+  parts = parts.filter((x) => x.picks.length);
+
+  const n = parts.reduce((a, x) => a + x.picks.length, 0);
+  const set = {
+    day, parts,
+    examId: parts[0]?.picks[0]?.examId || EXAMS[0].id,
+    sectionNo: parts[0]?.picks[0]?.sectionNo || 1,
+    n,
+    // ~75 seconds per question, like a real NITE section
+    minutes: Math.max(6, Math.round((n * 75) / 60)),
+  };
+  p.exam[day] = set;
+  savePath();
+  return set;
+}
+
+export function recordDailyExam(day, correct) {
+  const p = path();
+  p.stats.examSets = (p.stats.examSets || 0) + 1;
+  p.days[day] = p.days[day] || {};
+  p.days[day].examCorrect = correct;
+  savePath();
+}
+
+/** Longest English word in a stem that is not already in the bank (for 1-click add). */
+export function unknownWords(text, limit = 6) {
+  const bank = new Set(allCards().map((c) => normEn(c.en)));
+  const seen = new Set();
+  const out = [];
+  for (const raw of String(text || "").match(/[A-Za-z][A-Za-z'-]{3,}/g) || []) {
+    const w = raw.replace(/^[-']+|[-']+$/g, "");
+    const k = normEn(w);
+    if (bank.has(k) || seen.has(k)) continue;
+    seen.add(k);
+    out.push(w);
+  }
+  return out.sort((a, b) => b.length - a.length).slice(0, limit);
+}
+
+/** Overall progress for the dashboard. */
+export function pathProgress() {
+  const max = maxPathDay();
+  const done = completedDays().length;
+  const learnedIds = [];
+  for (const d of completedDays()) for (const c of dayWords(d)) learnedIds.push(c.id);
+  return { max, done, current: currentDay(), learned: learnedIds.length, quota: quota() };
 }
 
 /* --------------------------------------------------------------- plan */

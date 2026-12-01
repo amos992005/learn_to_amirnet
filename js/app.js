@@ -4,6 +4,7 @@
 import * as S from "./store.js";
 import { el, $$, initTTS, toast } from "./ui.js";
 import * as dashboard from "./modules/dashboard.js";
+import * as path from "./modules/path.js";
 import * as vocab from "./modules/vocab.js";
 import * as exam from "./modules/exam.js";
 import * as sim from "./modules/sim.js";
@@ -11,6 +12,7 @@ import * as settings from "./modules/settings.js";
 
 const ROUTES = {
   dashboard: { title: "לוח בקרה", icon: "🏠", mod: dashboard },
+  path: { title: "מסלול יומי", icon: "🎯", mod: path, navTo: "dashboard" },
   vocab: { title: "אוצר מילים", icon: "📚", mod: vocab },
   study: { title: "תרגול", icon: "⚡", mod: vocab, navTo: "vocab" },
   exams: { title: "מבחני מאל\"ו", icon: "📝", mod: exam },
@@ -94,6 +96,7 @@ const SUBTITLES = {
   dashboard: "התוכנית שלך לפטור ב-35 יום",
   vocab: "EN → HE · זיהוי פסיבי בלבד",
   study: "",
+  path: "3 שלבים ביום · קבוצות של 10 · 100% לפני שמתקדמים",
   exams: "4 נוסחי בחינות רשמיות · 285 שאלות",
   sim: "בתנאי בחינה אמיתיים",
   settings: "קוד סנכרון, גיבוי, הגדרות",
@@ -103,16 +106,18 @@ const SUBTITLES = {
 function clearKeyboard() {
   window.__triageKeys = null;
   window.__reflexKeys = null;
+  window.__quizKeys = null;
 }
 
 document.addEventListener("keydown", (e) => {
   if (e.target.matches?.("input,textarea,select")) return;
+  if (window.__quizKeys) return window.__quizKeys(e);
   if (window.__triageKeys) return window.__triageKeys(e);
   if (window.__reflexKeys) return window.__reflexKeys(e);
   // global shortcuts
   if (e.key === "g") { window.__gPressed = true; setTimeout(() => { window.__gPressed = false; }, 700); return; }
   if (window.__gPressed) {
-    const map = { h: "dashboard", v: "vocab", e: "exams", s: "sim" };
+    const map = { h: "dashboard", d: "path", v: "vocab", e: "exams", s: "sim" };
     if (map[e.key]) { e.preventDefault(); window.__gPressed = false; go(map[e.key]); }
   }
 });
@@ -120,6 +125,7 @@ document.addEventListener("keydown", (e) => {
 /* ----------------------------------------------------------------- boot */
 function buildNav() {
   const items = ["dashboard", "vocab", "exams", "sim", "settings"];
+  // the daily path lives inside the dashboard tab (its own route, same nav slot)
   sideNav.innerHTML = "";
   mobileNav.innerHTML = "";
   for (const key of items) {
@@ -152,5 +158,5 @@ S.on("exams", refreshBadges);
 S.on("reset", () => { renderRoute(); refreshBadges(); });
 
 // expose a few helpers for debugging in the console
-window.__amirnet = { go, reset: S.resetAll, state: S.getState, exportCode: S.exportCode, importCards: S.importCards };
+window.__amirnet = { go, reset: S.resetAll, state: S.getState, exportCode: S.exportCode, importCards: S.importCards, path: S.path };
 }

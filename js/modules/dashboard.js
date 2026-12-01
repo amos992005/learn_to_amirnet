@@ -3,13 +3,19 @@
    ========================================================================= */
 import * as S from "../store.js";
 import { el, pct, fmtDate, toast } from "../ui.js";
+import { celebrateInline } from "./path.js";
 
 export function render(root, go) {
   const st = S.getState();
   const counts = S.statusCounts();
   const due = S.dueCounts();
-  const day = S.currentPlanDay();
-  const plan = S.PLAN[day - 1] || S.PLAN[0];
+  const day = S.currentDay();
+  const plan = S.PLAN[Math.min(day, S.PLAN.length) - 1] || S.PLAN[0];
+  const dayWords = S.dayWords(day);
+  const chunks = S.dayChunks(day);
+  const meta = S.dayMeta(day);
+  const doneChunks = chunks.filter((c) => c.done).length;
+  const progress = S.pathProgress();
 
   const examDate = st.settings.examDate;
   const daysLeft = Math.max(0, S.daysBetween(S.todayISO(), examDate));
@@ -25,27 +31,42 @@ export function render(root, go) {
   const hero = el("section", { class: "hero" },
     el("div", { class: "spread", style: "align-items:flex-start" },
       el("div", {},
-        el("div", { class: "pill brand" }, `יום ${day} מתוך 35 · ${plan.title}`),
+        el("div", { class: "pill brand" }, `יום ${day} מתוך ${progress.max} · מסלול שליטה יומי`),
         el("div", { class: "count", style: "margin-top:10px" },
           el("b", {}, String(daysLeft)),
           el("span", {}, "ימים עד הבחינה")),
         el("p", { class: "muted small", style: "margin:8px 0 0;max-width:56ch" },
-          plan.sub)),
+          `${dayWords.length} מילים היום · ${chunks.length} קבוצות של ${S.CHUNK_SIZE} · מבחן מסכם · מבחן מצטבר · ${S.dailyExamSet(day).n} שאלות אמיתיות`)),
       el("div", { class: "row", style: "gap:10px" },
         el("div", { class: "exam-mini" },
           el("div", { class: "k" }, "תאריך בחינה"),
           el("div", { class: "v" }, fmtDate(examDate))),
         el("div", { class: "exam-mini" },
-          el("div", { class: "k" }, "יעד יומי"),
-          el("div", { class: "v" }, el("span", { dir: "ltr", style: "unicode-bidi:isolate" }, `${todayCount} / ${goal}`)),
+          el("div", { class: "k" }, "קבוצות של 10 שהושלמו"),
+          el("div", { class: "v" }, el("span", { dir: "ltr", style: "unicode-bidi:isolate" }, `${doneChunks} / ${chunks.length}`)),
           el("div", { class: "bar", style: "margin-top:7px;width:130px" },
-            el("i", { style: `width:${goalPct}%;background:linear-gradient(90deg,var(--brand),var(--accent))` })))),
+            el("i", { style: `width:${pct(doneChunks, chunks.length)}%;background:linear-gradient(90deg,var(--brand),var(--accent))` })))),
     ),
     el("div", { class: "row", style: "margin-top:18px" },
-      el("button", { class: "btn primary", onclick: () => go("study", { mode: "triage", deck: "all" }) }, "⚡ התחל סינון בזק"),
-      el("button", { class: "btn", onclick: () => go("vocab") }, "📚 אוצר מילים"),
-      el("button", { class: "btn", onclick: () => go("exams") }, `📝 מבחנים (${examAgg.sectionsDone}/${examAgg.sectionsTotal})`)),
+      el("button", { class: "btn primary", onclick: () => go("path", { day }) },
+        meta.done ? "🎉 יום הושלם — חזרה" : doneChunks ? "▶ המשך את היום" : "▶ התחל את היום"),
+      el("button", { class: "btn", onclick: () => go("vocab") }, "📚 כל אוצר המילים"),
+      el("button", { class: "btn", onclick: () => go("exams") }, `📝 מבחני מאל"ו (${examAgg.sectionsDone}/${examAgg.sectionsTotal})`)),
   );
+
+  /* -------- today's three stages -------- */
+  const pool = S.cumulativePool(day);
+  const s1 = S.stage1Ready(day) || meta.s1;
+  const s2 = meta.s2 || pool.length === 0;
+  const s3 = meta.s3;
+  const stageRow = el("div", { class: "stage-strip", style: "margin-top:16px" },
+    stageTile(1, "שלב 1 · קבוצות של 10", `${doneChunks}/${chunks.length} קבוצות · מבחן מסכם ${meta.s1 ? "✅" : "ממתין"}`,
+      s1, doneChunks === 0 ? "התחל" : "המשך", () => {
+        const c = chunks.find((x) => !x.done) || chunks[0];
+        go("path", { day, view: c.done ? "boss" : "chunk", idx: c.idx });
+      }),
+    stageTile(2, "שלב 2 · מבחן מצטבר מתחלף", pool.length ? `${Math.min(pool.length, st.settings.cumulativeSize || 30)} מתוך ${pool.length} מילים מימים קודמים` : "נפתח ביום 2", s2, "פתח", () => go("path", { day, view: "cumulative" })),
+    stageTile(3, "שלב 3 · שאלות אמיתיות", `${S.dailyExamSet(day).n} שאלות · ${S.dailyExamSet(day).minutes} דקות`, s3, "פתח", () => go("path", { day, view: "exam" })));
 
   /* -------- stat row -------- */
   const stats = el("div", { class: "grid g4", style: "margin-top:16px" },
@@ -110,13 +131,24 @@ export function render(root, go) {
     el("div", { class: "plan" }, S.PLAN.slice(Math.max(0, day - 2), Math.min(35, day + 2)).map((d) => dayRow(d, day, st))),
   );
 
-  root.append(hero, stats, breakdown, queues, planCard);
+  root.append(hero, stageRow);
+  if (S.isDayComplete(day)) root.append(celebrateInline(go, day));
+  root.append(stats, breakdown, queues, planCard);
+}
+
+function stageTile(n, title, sub, done, cta, onClick) {
+  return el("button", { class: `stage ${done ? "done" : ""}`, onclick: onClick },
+    el("div", { class: "row", style: "gap:9px" },
+      el("span", { class: "stage-badge" }, done ? "✓" : String(n)),
+      el("div", {}, el("div", { class: "t" }, title), el("div", { class: "c" }, sub))),
+    el("div", { class: "stage-cta" }, done ? "✅ הושלם" : cta));
 }
 
 function dayRow(d, current, st) {
-  const done = !!st.plan?.[d.i];
+  const done = !!st.plan?.[d.i] || S.isDayComplete(d.i);
   const isToday = d.i === current;
-  return el("div", { class: `day ${isToday ? "today" : ""} ${done ? "done" : ""}` },
+  return el("div", { class: `day ${isToday ? "today" : ""} ${done ? "done" : ""}`, style: "cursor:pointer",
+    onclick: () => window.__amirnet.go("path", { day: d.i }) },
     el("div", { class: "num" }, el("b", {}, String(d.i)), el("span", {}, isToday ? "היום" : "יום")),
     el("div", { class: "grow" }, el("div", { class: "t" }, d.title), el("div", { class: "d" }, d.sub)),
     el("span", { class: "check" }, "✓"));

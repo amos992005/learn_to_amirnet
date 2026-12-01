@@ -64,6 +64,7 @@ const sim = await import(ROOT + "js/modules/sim.js");
 const settings = await import(ROOT + "js/modules/settings.js");
 const addword = await import(ROOT + "js/modules/addword.js");
 const ui = await import(ROOT + "js/ui.js");
+const pathMod = await import(ROOT + "js/modules/path.js");
 
 const go = (route, params = {}) => { render(route, params); };
 let currentRoute = null;
@@ -72,7 +73,7 @@ function render(route, params = {}) {
   currentRoute = route;
   const view = document.getElementById("view");
   view.innerHTML = "";
-  const mod = { dashboard, vocab, study: vocab, exams, sim, settings }[route];
+  const mod = { dashboard, vocab, study: vocab, exams, sim, settings, path: pathMod }[route];
   document.getElementById("page-title").textContent = route;
   mod.render(view, go, params);
 }
@@ -198,7 +199,7 @@ render("settings");
 v = document.getElementById("view");
 ok(txt(v).includes("קוד סנכרון"), "sync code section");
 ok(v.querySelector("textarea"), "export code textarea present");
-ok(txt(v).includes("תוכנית 35 יום"), "35-day plan listed");
+ok(txt(v).includes("ימי המסלול"), "path days listed in settings");
 ok(v.querySelectorAll(".day").length === 35, "all 35 days rendered", String(v.querySelectorAll(".day").length));
 
 /* ================= RTL / LTR markup ================= */
@@ -290,6 +291,156 @@ const code2 = S.exportCode();
 ok(code2.length > 700, "sync code grows with manual card", `${code2.length} chars`);
 S.importCode(code2);
 ok(!!S.allCards().find((c) => c.en === "ubiquitous"), "manual card survives sync round-trip");
+
+
+/* ================= DAILY MASTERY PATH ================= */
+S.resetAll();
+const pathDay = S.currentDay();
+ok(pathDay === 1, "path starts at day 1", String(pathDay));
+ok(S.quota() === 30, "default quota 30 words/day", String(S.quota()));
+const assigned = S.dayAssignment();
+ok(assigned.length > 1, "bank split into study days", String(assigned.length));
+ok(assigned.every((d) => d.ids.length <= 30), "no day exceeds the quota");
+ok(new Set(assigned.flatMap((d) => d.ids)).size === S.pathCards().length, "every card assigned to exactly one day");
+const d1 = S.dayWords(1);
+ok(d1.length === 30, "day 1 has 30 words", String(d1.length));
+const ch = S.dayChunks(1);
+ok(ch.length === 3, "day 1 = 3 chunks of 10", String(ch.length));
+ok(ch.every((c) => c.cards.length === 10), "chunk size is 10");
+
+/* chunk quiz: unanswered chunks are locked in sequence */
+ok(!S.chunkDone(1, 0), "chunk 1 starts open");
+ok(!S.stage1Ready(1), "stage 1 not ready before chunks");
+
+/* shuffled questions + 4 distinct options */
+const q10 = S.buildQuizQuestions(ch[0].cards, { pool: d1 });
+ok(q10.length === 10, "10 questions in a chunk quiz");
+ok(q10.every((q) => q.options.length === 4 && new Set(q.options).size === 4), "4 distinct Hebrew options each");
+ok(q10.every((q) => q.options[q.ans] === q.he), "answer index points at the Hebrew meaning");
+const order1 = S.buildQuizQuestions(ch[0].cards, { pool: d1 }).map((q) => q.en).join("|");
+const order2 = S.buildQuizQuestions(ch[0].cards, { pool: d1 }).map((q) => q.en).join("|");
+ok(order1 !== order2, "question order reshuffles on every build");
+
+/* complete chunk -> unlock next */
+S.markChunkDone(1, 0);
+ok(S.chunkDone(1, 0), "chunk 1 marked complete");
+ok(S.dayChunks(1)[0].cards.every((c) => S.stOf(c.id) === 3), "chunk words graded 🟢");
+ok(!S.stage1Ready(1), "stage 1 still pending with 2 chunks left");
+S.markChunkDone(1, 1); S.markChunkDone(1, 2);
+ok(S.stage1Ready(1), "all 3 chunks => stage 1 ready (boss unlocked)");
+
+/* boss quiz over all 30 words */
+const boss = S.buildQuizQuestions(d1, { pool: [] });
+ok(boss.length === 30 && boss.every((q) => q.options.length === 4), "boss quiz covers all 30 words");
+S.markStage(1, "s1", true);
+
+/* day 1 has no previous days => stage 2 auto-satisfied */
+ok(S.cumulativePool(1).length === 0, "no cumulative pool on day 1");
+ok(!S.completeDayIfReady(1), "day not complete without stage 3");
+
+/* stage 3: daily real-exam set */
+const set1 = S.dailyExamSet(1);
+ok(set1.n >= 8 && set1.n <= 13, "daily exam set is a mini-set", `${set1.n} questions`);
+ok(set1.parts.every((p) => p.picks.every((x) => x.q && x.q.stem && x.q.options.length === 4)), "real NITE questions with 4 options");
+ok(set1.parts.some((p) => p.kind === "sc"), "set contains sentence completions");
+S.markStage(1, "s3", true);
+ok(S.completeDayIfReady(1), "day 1 completes when all stages are done");
+ok(S.isDayComplete(1), "day 1 marked 100% complete");
+ok(S.currentDay() === 2, "day 2 unlocked", String(S.currentDay()));
+
+/* stage 2 on day 2: rotation over day 1 words */
+const pool2 = S.cumulativePool(2);
+ok(pool2.length === 30, "cumulative pool = day 1 words", String(pool2.length));
+const sel1 = S.cumulativeSelection(2);
+ok(sel1.length === 30, "cumulative quiz samples the whole pool when it fits");
+ok(sel1.every((c) => pool2.some((p) => p.id === c.id)), "selection only from learned words");
+
+/* drive day 2 so day 3 has a bigger pool, then check rotation by lowest count */
+S.markChunkDone(2, 0); S.markChunkDone(2, 1); S.markChunkDone(2, 2);
+S.markStage(2, "s1", true);
+S.recordCumulative(2, sel1.map((c) => ({ id: c.id, correct: true })));
+S.markStage(2, "s2", true);
+S.markStage(2, "s3", true);
+S.recordDailyExam(2, 8);
+ok(S.completeDayIfReady(2) && S.currentDay() === 3, "day 2 completes, day 3 unlocked");
+const pool3 = S.cumulativePool(3);
+ok(pool3.length === 60, "day 3 pool = days 1–2", String(pool3.length));
+const sel3 = S.cumulativeSelection(3);
+ok(sel3.length === 30, "cumulative size respects the 30-word quota", String(sel3.length));
+// every day-1 word already tested once (cc=1); day-2 words have cc=0 => rotation must prefer them
+const ids2 = new Set(S.dayWords(2).map((c) => c.id));
+ok(sel3.every((c) => ids2.has(c.id)), "rotation prefers words with fewer cumulative exposures");
+S.getState().settings.cumulativeSize = 40;
+const sel3b = (S.path().cumul = {}, S.cumulativeSelection(3));
+ok(sel3b.length === 40, "cumulative size is configurable up to 50", String(sel3b.length));
+S.getState().settings.cumulativeSize = 30;
+
+/* persistence */
+S.save(true);
+const rawPath = localStorage.getItem("amirnet134:v1");
+const savedPath = JSON.parse(rawPath);
+ok(savedPath.path.chunks["1:0"] === true, "localStorage keeps completed chunks");
+ok(savedPath.path.days[1].done === true, "localStorage keeps completed days");
+ok(Object.values(savedPath.path.words).some((w) => w.cc === 1), "localStorage keeps cumulativeQuizCount per word");
+ok(savedPath.path.days[1].s3 === true, "localStorage keeps stage flags");
+
+/* UI: dashboard shows the daily path, day page renders 3 stages + chunks */
+go("dashboard");
+v = document.getElementById("view");
+ok(txt(v).includes("מסלול שליטה יומי"), "dashboard surfaces the daily mastery path");
+ok(v.querySelectorAll(".stage").length >= 3, "three stage tiles on the dashboard");
+go("path", { day: 3 });
+v = document.getElementById("view");
+ok(txt(v).includes("יום 3"), "path renders the day page");
+ok(v.querySelectorAll(".chunk").length === 3, "day page shows 3 chunks of 10");
+ok(v.querySelectorAll(".stage").length === 3, "day page shows the 3 stages");
+
+/* locked day */
+go("path", { day: 7 });
+v = document.getElementById("view");
+ok(txt(v).includes("עוד נעול"), "future days stay locked");
+
+/* chunk study screen: learn list then memory game */
+S.resetAll();
+go("path", { day: 1, view: "chunk", idx: 0 });
+v = document.getElementById("view");
+ok(v.querySelectorAll(".learn-row").length === 10, "learn screen lists the 10 words", String(v.querySelectorAll(".learn-row").length));
+const gameBtn = byText(".btn", "משחק הזיכרון");
+ok(!!gameBtn, "memory-game entry button present");
+click(gameBtn); await wait(30);
+v = document.getElementById("view");
+ok(v.querySelectorAll(".match").length === 10, "matching game shows 5 EN + 5 HE tiles");
+
+/* chunk quiz end-to-end: answer everything correctly -> chunk marked done */
+go("path", { day: 1, view: "chunk", idx: 0 });
+await wait(30);
+click(byText(".btn", "משחק הזיכרון")); await wait(20);
+click(byText(".btn", "לבוחן השליטה")); await wait(40);
+function answerCurrent() {
+  const prompt = txt(document.querySelector(".quiz-host .flash .w"));
+  const card = S.allCards().find((c) => c.en === prompt);
+  if (!card) return false;
+  const btn = [...document.querySelectorAll(".quiz-host .qopt")]
+    .find((b) => txt(b).replace(/^\d+\s*/, "") === card.he);
+  if (!btn) return false;
+  click(btn);
+  return true;
+}
+let guard = 0;
+while (guard++ < 30) {
+  if (!document.querySelector(".quiz-host .qopt")) break;
+  if (!answerCurrent()) break;
+  await wait(520);
+}
+ok(S.chunkDone(1, 0), "chunk 1 completes through the real quiz UI");
+ok(!document.querySelector(".modal-back"), "no leftover modal after the chunk quiz");
+
+/* exam-set word capture */
+S.resetAll();
+go("path", { day: 1, view: "exam" });
+v = document.getElementById("view");
+ok(v.querySelectorAll(".qitem").length === S.dailyExamSet(1).n, "daily exam set renders its questions", String(v.querySelectorAll(".qitem").length));
+ok(v.querySelectorAll(".save-words .btn").length > 0, "1-click word capture on every stem");
 
 console.log(`\n———  ${pass} passed · ${fail} failed  ———`);
 process.exit(fail ? 1 : 0);
