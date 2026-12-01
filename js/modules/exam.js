@@ -137,7 +137,7 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
               e.currentTarget.classList.add("sel");
               drawNav();
             },
-          }, el("span", { class: "n" }, String(k + 1)), el("span", {}, opt)))));
+          }, el("span", { class: "n" }, String(k + 1)), el("span", { class: "o" }, opt)))));
       qContainer.append(item);
     }
   }
@@ -262,7 +262,7 @@ function reviewSection(root, go, { examId, sectionNo }) {
         else if (k === chosen) cls += " wrong";
         return el("div", { class: cls },
           el("span", { class: "n" }, String(k + 1)),
-          el("span", { html: wordify(opt) }));
+          el("span", { class: "o", html: wordify(opt) }));
       })),
       el("div", { class: "explain" }, q.explain));
     list.append(item);

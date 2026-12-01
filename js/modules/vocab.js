@@ -148,9 +148,10 @@ function triageMode(root, go, cards, deck) {
 
     box.append(
       sessionTop("סינון בזק · רמזור", `${deckLabel(deck)} · ${cards.length} כרטיסים`, exit,
+        el("div", { class: "row", style: "gap:7px" },
         el("span", { class: "pill green" }, `🟢 ${counts[3]}`),
         el("span", { class: "pill yellow" }, `🟡 ${counts[2]}`),
-        el("span", { class: "pill red" }, `🔴 ${counts[1]}`)),
+        el("span", { class: "pill red" }, `🔴 ${counts[1]}`))),
       progressLine(i, cards.length),
       el("div", { class: "flash-wrap" }, flash,
         el("div", { class: "row", style: "gap:10px" },

@@ -108,7 +108,7 @@ function runSim(root, go, { examId, secs }) {
             e.currentTarget.parentElement.querySelectorAll(".opt").forEach((o) => o.classList.remove("sel"));
             e.currentTarget.classList.add("sel");
             drawNav();
-          } }, el("span", { class: "n" }, String(k + 1)), el("span", {}, opt))))));
+          } }, el("span", { class: "n" }, String(k + 1)), el("span", { class: "o" }, opt))))));
     }
     drawNav();
 
