@@ -43,6 +43,13 @@ await shot("addword", "vocab", { act: async (p) => {
   await p.click("text=מילה ידנית");
   await p.waitForTimeout(400);
 } });
+await shot("path", "path?day=1");
+await shot("chunklearn", "path?day=1&view=chunk&idx=0");
+await shot("chunkquiz", "path?day=1&view=chunk&idx=0", { act: async (p) => {
+  await p.click("text=לבוחן השליטה");
+  await p.waitForTimeout(500);
+} });
+await shot("pathmobile", "path?day=1", { w: 390, h: 844 });
 
 console.log(errors.length ? "ERRORS:\n" + errors.join("\n") : "ERRORS: none");
 await browser.close();
