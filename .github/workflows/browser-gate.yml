@@ -24,11 +24,12 @@ jobs:
           DATE_ONLY=$(date -u +"%Y-%m-%d")
           node scripts/write-build-info.mjs "$SHORT_SHA" "$BUILD_DATE"
           sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
+          sed -i "s/IS_DEV_BUILD/RELEASE_BUILD/" sw.js
           sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
       - name: Install Playwright Chromium
         run: |
           npm i playwright@1.48.2 --no-save
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
       - name: Browser regression gate
         run: node scripts/browser-gate.mjs
       - name: Evidence

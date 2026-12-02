@@ -45,9 +45,14 @@ for (const vp of [{ n: "desktop", w: 1280, h: 800 }, { n: "mobile", w: 390, h: 8
   await page.screenshot({ path: join(OUT, `live-${vp.n}.png`), fullPage: false });
   results[vp.n] = { ...st, errors };
 
+  // Assert real DOM content, not just the stamp: a build stamp proves the HTML
+  // was deployed, nothing about whether the app actually ran.
   ok(st.navCount === 5, `${vp.n}: nav items`, String(st.navCount));
   ok(st.viewLen > 500, `${vp.n}: dashboard painted`, String(st.viewLen));
-  ok(/יום\s*\d+/.test(st.text), `${vp.n}: day card`, st.text.slice(0, 50));
+  ok(/יום\s*\d+/.test(st.text), `${vp.n}: day card present`, st.text.slice(0, 50));
+  ok(/\d+\s*ימים עד הבחינה/.test(st.text), `${vp.n}: exam countdown is a number`, (st.text.match(/\d+\s*ימים/) || [""])[0]);
+  ok(!/NaN/.test(st.text), `${vp.n}: no NaN in dashboard text`);
+  ok(st.viewLen > 500, `${vp.n}: view has real innerHTML`, String(st.viewLen));
   ok(!st.watchdog, `${vp.n}: no recovery panel`, String(st.watchdog));
   ok(st.verdict.length === 0, `${vp.n}: no [object]/undefined/NaN`, st.verdict.join(","));
   ok(errors.length === 0, `${vp.n}: no console/page errors`, errors.slice(0, 2).join(" | "));

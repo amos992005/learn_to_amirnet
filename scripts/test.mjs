@@ -796,6 +796,52 @@ const examData = await import(ROOT + "data/past_exams.js");
   ok(Number.isFinite(n) && n === 44, "exam countdown computes a number (44 days on 2026-12-02)", String(n));
   ok(!/NaN/.test(String(n)), "countdown is never NaN");
 }
+
+/* ====== sw.js build guard: dev sentinels must be distinct and rewritable ====== */
+{
+  const { readFileSync } = await import("node:fs");
+  const sw = readFileSync("sw.js", "utf8");
+
+  ok(sw.includes('"BUILD_ID_PLACEHOLDER"'), "sw.js ships the BUILD_ID placeholder");
+  ok(sw.includes('"IS_DEV_BUILD"'), "sw.js ships a SEPARATE dev-channel sentinel");
+  ok(sw.includes("IS_DEV = BUILD_CHANNEL !== \"RELEASE_BUILD\""), "IS_DEV is not derived from the injected SHA");
+
+  // The regression: a hard-coded SHA in the dev comparison made IS_DEV always true,
+  // so install() returned early and the SW never installed at all.
+  ok(!/IS_DEV\s*=\s*BUILD_ID\s*===/.test(sw), "IS_DEV never compares BUILD_ID to a literal");
+
+  // Simulate the deploy rewrite and confirm the SW would actually be a release build.
+  // NB: String.replace only replaces the FIRST match — the deploy uses sed,
+  // which is global. Model sed, not replace().
+  const released = sw
+    .replaceAll("BUILD_ID_PLACEHOLDER", "abc1234")
+    .replaceAll("IS_DEV_BUILD", "RELEASE_BUILD");
+  ok(released.includes('const BUILD_ID = "abc1234"'), "deploy rewrite injects the SHA");
+  ok(released.includes('const BUILD_CHANNEL = "RELEASE_BUILD"'), "deploy rewrite flips the channel");
+  ok(/const IS_DEV = BUILD_CHANNEL !== "RELEASE_BUILD"/.test(released), "IS_DEV evaluates false in a release build");
+
+  // And the two seds must not collide: after rewrite only ONE occurrence remains.
+  ok((released.match(/RELEASE_BUILD/g) || []).length >= 2, "both release markers present after rewrite");
+  ok(!released.includes("BUILD_ID_PLACEHOLDER"), "no placeholder survives a release build");
+  ok(!released.includes("IS_DEV_BUILD"), "no dev sentinel survives a release build");
+
+  // The workflows must actually contain both rewrites.
+  for (const wf of ["deploy.yml", "browser-gate.yml"]) {
+    const y = readFileSync(".github/workflows/" + wf, "utf8");
+    ok(y.includes("s/BUILD_ID_PLACEHOLDER/"), wf + " rewrites BUILD_ID");
+    ok(y.includes("s/IS_DEV_BUILD/RELEASE_BUILD/"), wf + " flips the dev channel");
+  }
+
+  // sw-boot.js must be precached, and loaded as a classic script before the module.
+  ok(sw.includes('"js/sw-boot.js"'), "sw-boot.js is in the atomic precache list");
+  const html = readFileSync("index.html", "utf8");
+  ok(/<script src="js\/sw-boot\.js"><\/script>/.test(html), "index.html loads sw-boot.js as a classic script");
+  ok(html.indexOf("sw-boot.js") < html.indexOf('type="module"'), "sw-boot.js loads before app.js");
+
+  // app.js must not register the SW itself any more.
+  const app = readFileSync("js/app.js", "utf8");
+  ok(!app.includes('serviceWorker.register'), "app.js no longer registers the SW (a parse error cannot block updates)");
+}
 console.log(`\n———  ${pass} passed · ${fail} failed  ———`);
 process.exit(fail ? 1 : 0);
 /* Helper: Assert clean visible text (no [object, undefined, NaN, null) */

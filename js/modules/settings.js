@@ -1,4 +1,4 @@
-import { BUILD_STAMP } from "../config.js";
+import { BUILD_STAMP, daysUntilExam } from "../config.js";
 /* =========================================================================
    Settings · backup · cross-device sync · plan
    ========================================================================= */
@@ -52,7 +52,17 @@ export function render(root, go) {
         el("div", { class: "grid g2" },
           field("תאריך הבחינה", el("input", {
             class: "inp", type: "date", value: s.examDate,
-            onchange: (e) => { S.updateSettings({ examDate: e.target.value }); toast("תאריך הבחינה עודכן", "ok"); },
+            onchange: (e) => {
+              // Picking a date here is a deliberate choice: updateSettings() sets
+              // examDateUserSet=true so no migration ever overwrites it again.
+              S.updateSettings({ examDate: e.target.value });
+              const n = daysUntilExam(e.target.value);
+              toast(`תאריך הבחינה עודכן — ${n} ימים מהיום`, "ok");
+              // re-render so the countdown reflects the new date immediately
+              if (typeof window !== "undefined" && typeof window.__amirnetRerender === "function") {
+                window.__amirnetRerender();
+              }
+            },
           })),
           field("קצב המסלול (js/config.js)", el("div", { class: "inp", style: "line-height:1.7" },
             `ימים 1–2: ${S.quota(1)} מילים · מיום 3: ${S.quota(3)} מילים · קבוצה: ${S.CHUNK_SIZE}`)),

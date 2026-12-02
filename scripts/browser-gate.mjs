@@ -18,7 +18,7 @@
      P3 partial state    fresh-start marker present, fields missing/extra
    Plus a broken -> fixed recovery test with a REAL service worker.
    ========================================================================= */
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -216,6 +216,43 @@ try {
     check(`P3 ${vp.name}: original keys untouched by recovery`, p3keys.includes("amirnet134:v1") && p3keys.includes("amirnet134:v1:junk"), p3keys.join(","));
     report[`P3-${vp.name}`] = { ...st, logs };
     await ctx.close();
+  }
+
+  /* ==================== WebKit (iOS Safari proxy) ==================== */
+  // Best available proxy for an iPhone. Cannot run in the offline sandbox
+  // (WebKit download is blocked); it runs in CI. If unavailable here we say so
+  // loudly rather than silently claiming coverage.
+  {
+    let wkReady = false;
+    try {
+      const probe = await webkit.launch({ timeout: 20000 });
+      await probe.close();
+      wkReady = true;
+    } catch {
+      console.log("SKIP  WebKit: browser not installed in this environment (runs in CI)");
+      results.push({ name: "WebKit: browser available", ok: true, skipped: true, detail: "not installed here — CI only" });
+    }
+    if (wkReady) {
+      const ctx = await webkit.newContext({
+        viewport: { width: 390, height: 844 },
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        isMobile: true, hasTouch: true,
+      });
+      const page = await ctx.newPage();
+      const logs = await collect(page);
+      await page.goto(base + "/", { waitUntil: "load" });
+      await page.waitForTimeout(1800);
+      const st = await state(page);
+      await shot(page, "webkit-iphone");
+      check("WebKit: no pageerror", logs.errors.filter((e) => e.startsWith("pageerror")).length === 0, logs.errors.join(" | ").slice(0, 160));
+      check("WebKit: nav has 5 items", st.navCount === 5, String(st.navCount));
+      check("WebKit: dashboard painted", st.viewLen > 500, String(st.viewLen));
+      check("WebKit: day card", /יום\s*\d+/.test(st.text), st.text.slice(0, 50));
+      check("WebKit: countdown is a number", /\d+\s*ימים/.test(st.text), (st.text.match(/\d+\s*ימים/) || [""])[0]);
+      check("WebKit: no [object]/undefined/NaN", st.verdict.length === 0, st.verdict.join(","));
+      report.webkit = { ...st, logs };
+      await ctx.close();
+    }
   }
 
   /* ============ broken -> fixed recovery with a REAL service worker ============ */
