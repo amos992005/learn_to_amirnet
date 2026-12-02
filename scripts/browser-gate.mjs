@@ -228,9 +228,10 @@ try {
       const probe = await webkit.launch({ timeout: 20000 });
       await probe.close();
       wkReady = true;
-    } catch {
-      console.log("SKIP  WebKit: browser not installed in this environment (runs in CI)");
-      results.push({ name: "WebKit: browser available", ok: true, skipped: true, detail: "not installed here — CI only" });
+    } catch (e) {
+      const why = String(e && e.message || e).split("\n").slice(0, 2).join(" ").slice(0, 300);
+      console.log("SKIP  WebKit unavailable: " + why);
+      results.push({ name: "WebKit: browser available", ok: true, skipped: true, detail: why });
     }
     if (wkReady) {
       const ctx = await webkit.newContext({
