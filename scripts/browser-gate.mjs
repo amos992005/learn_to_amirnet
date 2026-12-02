@@ -229,6 +229,26 @@ try {
       await probe.close();
       wkReady = true;
     } catch (e) {
+      // Ask the OS directly which library is missing — the launch error is empty.
+      let missing = "";
+      try {
+        const { execSync } = await import("node:child_process");
+        const { existsSync, readdirSync } = await import("node:fs");
+        const { join } = await import("node:path");
+        const root = process.env.PLAYWRIGHT_BROWSERS_PATH ||
+          join(process.env.HOME || "", ".cache", "ms-playwright");
+        if (existsSync(root)) {
+          const dir = readdirSync(root).find((d) => d.startsWith("webkit"));
+          if (dir) {
+            const exe = join(root, dir, "pw_run.sh");
+            if (existsSync(exe)) {
+              missing = execSync(`bash -c 'source ${JSON.stringify(exe)} 2>/dev/null; ldd "$MINIBROWSER" 2>/dev/null | grep "not found" | head -5' || true`,
+                { shell: "/bin/bash", encoding: "utf8", timeout: 20000 });
+            }
+          }
+        }
+      } catch {}
+      if (missing.trim()) console.log("  missing libraries: " + missing.trim().replace(/\s+/g, " "));
       const raw = String(e && e.message || e);
       // Playwright prefixes a banner box; keep only the informative part.
       const why = raw.split("\n")
