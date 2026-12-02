@@ -113,4 +113,4 @@ if (!ok) {
   console.error(`\nFAIL: missing=${missing.length}, appDuplicates=${appDuplicates.length}, extraNonConnectors=${extra.filter((w) => w.deck !== "connectors").length}`);
   process.exit(1);
 }
-console.log(`\nOK: App vocabulary matches CSV + connectors exactly. Total=${appWords.length} (1175 CSV + 101 non-overlapping connectors = 1276 unique words). 0 missing, 0 duplicates, 0 unexpected extras.`);
+console.error(`\nOK: App vocabulary matches CSV + connectors exactly. Total=${appWords.length} (1175 CSV + 101 non-overlapping connectors = 1276 unique words). 0 missing, 0 duplicates, 0 unexpected extras.`);
