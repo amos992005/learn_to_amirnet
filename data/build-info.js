@@ -1,6 +1,6 @@
-/* Auto-generated during workflow deployment — fallback for local dev */
+/* Auto-generated during build — do not edit */
 export const BUILD_INFO = {
-  version: "dev",
-  commit: "551cc1c",
-  buildDate: "2026-12-02T17:30:00Z"
+  "version": "9e6f17a",
+  "commit": "9e6f17a",
+  "buildDate": "2026-12-02T18:09:37.161Z"
 };

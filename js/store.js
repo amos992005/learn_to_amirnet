@@ -14,8 +14,8 @@ export const KEY = "amirnet134:v1";
 export const BACKUP_KEY = "amirnet134:v1:backup-pre-migration";
 const DAY = 86400000;
 
-// Schema version 4 introduces deterministic card IDs and serializable sessions
-export const SCHEMA_VERSION = 5;
+// Schema version 6 introduces examDate auto-fix for stale 35-day defaults and examDateUserSet flag
+export const SCHEMA_VERSION = 6;
 export const PRE_RESET_BACKUP_KEY = "amirnet134:v1:backup-pre-reset";
 export const FRESH_START_MARKER = "amirnet134:v1:fresh-start-v2";
 
@@ -45,6 +45,7 @@ export const defaultState = () => ({
   createdAt: Date.now(),
   settings: {
     examDate: CONFIG.examDate || "2027-01-15",
+    examDateUserSet: false,
     planStart: todayISO(),
     dailyGoal: 60,
     reflexSeconds: 4,
@@ -94,7 +95,7 @@ export function migrateState(rawObj, rawString = null) {
     const clean = defaultState();
     if (rawObj.settings) {
       const preserved = { ...rawObj.settings };
-      // Keep name, sound, ttsRate, etc. Ensure quota = 40, examDate resets to 2027-01-15
+      // Keep name, sound, ttsRate, etc. Ensure quota = 40, examDate resets to 2027-01-15 unless user explicitly set it
       clean.settings = {
         ...clean.settings,
         name: preserved.name || "",
@@ -102,19 +103,29 @@ export function migrateState(rawObj, rawString = null) {
         ttsRate: preserved.ttsRate || 0.95,
         reflexSeconds: preserved.reflexSeconds || 4,
         dailyQuota: 40,
-        examDate: CONFIG.examDate || "2027-01-15",
+        examDate: preserved.examDateUserSet && preserved.examDate ? preserved.examDate : (CONFIG.examDate || "2027-01-15"),
+        examDateUserSet: !!preserved.examDateUserSet,
       };
     }
     return clean;
   }
 
-  // If already fresh start, normal schema bump/passthrough
+  // If already fresh start, normal schema bump / migration
   const s = {
     ...defaultState(),
     ...rawObj,
     settings: { ...defaultState().settings, ...(rawObj.settings || {}) },
     stats: { ...defaultState().stats, ...(rawObj.stats || {}) },
   };
+
+  // Schema v6 migration: Fix stale 35-day default formula (e.g. 2027-01-06)
+  // If examDate was not set by the user, and matches the old default formula or is 2027-01-06, reset to 2027-01-15
+  if (!s.settings.examDateUserSet) {
+    if (s.settings.examDate === "2027-01-06" || s.settings.examDate === "2027-01-07" || !s.settings.examDate) {
+      s.settings.examDate = CONFIG.examDate || "2027-01-15";
+    }
+  }
+
   s.version = SCHEMA_VERSION;
   return s;
 }

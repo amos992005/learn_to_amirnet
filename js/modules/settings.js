@@ -52,7 +52,10 @@ export function render(root, go) {
         el("div", { class: "grid g2" },
           field("תאריך הבחינה", el("input", {
             class: "inp", type: "date", value: s.examDate,
-            onchange: (e) => { S.updateSettings({ examDate: e.target.value }); toast("תאריך הבחינה עודכן", "ok"); },
+            onchange: (e) => { 
+              S.updateSettings({ examDate: e.target.value, examDateUserSet: true }); 
+              toast("תאריך הבחינה עודכן", "ok"); 
+            },
           })),
           field("קצב המסלול (js/config.js)", el("div", { class: "inp", style: "line-height:1.7" },
             `ימים 1–2: ${S.quota(1)} מילים · מיום 3: ${S.quota(3)} מילים · קבוצה: ${S.CHUNK_SIZE}`)),

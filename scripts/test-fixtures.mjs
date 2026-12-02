@@ -4,6 +4,7 @@ import {
   migrateState,
   PRE_RESET_BACKUP_KEY,
   FRESH_START_MARKER,
+  SCHEMA_VERSION,
   defaultState,
   safeResetAll,
   restorePreResetBackup,
@@ -39,7 +40,7 @@ global.localStorage = {
 
   const migrated = migrateState(oldState, rawOld);
 
-  assert.strictEqual(migrated.version, 5, "Schema bumped to version 5");
+  assert.strictEqual(migrated.version, SCHEMA_VERSION, "Schema bumped to current version");
   assert.ok(mem.has(PRE_RESET_BACKUP_KEY), "Backup copy saved to PRE_RESET_BACKUP_KEY");
   assert.strictEqual(mem.get(PRE_RESET_BACKUP_KEY), rawOld, "Backup content matches pre-reset state");
   assert.strictEqual(mem.get(FRESH_START_MARKER), "1", "Fresh start marker recorded");
@@ -59,15 +60,15 @@ global.localStorage = {
 {
   // FRESH_START_MARKER is now set in mem
   const currentState = {
-    version: 5,
+    version: SCHEMA_VERSION,
     cards: { c001: { st: 3, reps: 1 } },
-    settings: { name: "Amir", sound: false },
+    settings: { name: "Amir", sound: false, examDate: "2027-01-15", examDateUserSet: false },
     path: { days: { 1: { s1: true } } },
   };
   const rawCurrent = JSON.stringify(currentState);
 
   const migratedAgain = migrateState(currentState, rawCurrent);
-  assert.strictEqual(migratedAgain.version, 5);
+  assert.strictEqual(migratedAgain.version, SCHEMA_VERSION);
   assert.deepStrictEqual(migratedAgain.cards, currentState.cards, "Progress not wiped on subsequent load");
   assert.deepStrictEqual(migratedAgain.path, currentState.path, "Path not wiped on subsequent load");
 
@@ -78,7 +79,7 @@ global.localStorage = {
 {
   mem.clear();
   const emptyMigrated = migrateState(null, null);
-  assert.strictEqual(emptyMigrated.version, 5);
+  assert.strictEqual(emptyMigrated.version, SCHEMA_VERSION);
   assert.strictEqual(emptyMigrated.session, null);
   assert.deepStrictEqual(emptyMigrated.cards, {});
 
