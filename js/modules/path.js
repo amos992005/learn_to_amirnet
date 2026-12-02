@@ -186,7 +186,7 @@ function chunkStudy(root, go, { day, idx, resume = false }) {
       el("div", { class: "grow" },
         el("div", { class: "en-w" }, c.en),
         c.pos ? el("div", { class: "tiny dim" }, c.pos) : null),
-      el("div", { class: "he-w" }, c.he),
+      el("div", { class: "he-w" }, c.learn_display || (c.he + (c.he_extra ? ` (גם: ${c.he_extra})` : ""))),
       c.ex ? el("div", { class: "ex-en" }, c.ex) : null,
       el("button", { class: "speak", "aria-label": "הקראה", onclick: () => speak(c.en) }, "🔊")));
     shell(el("div", { class: "card" },

@@ -253,7 +253,7 @@ export function sessionLabel(s = state.session) {
 const overrides = TRANSLATION_OVERRIDES || {};
 const applyOverride = (w) => {
   const o = overrides[w.id];
-  return o ? { ...w, he: o.he, ...(o.he_extra ? { he_extra: o.he_extra } : {}) } : w;
+  return o ? { ...w, he: o.he, ...(o.he_extra ? { he_extra: o.he_extra } : {}), ...(o.learn_display ? { learn_display: o.learn_display } : {}) } : w;
 };
 
 export const CORE = CORE_WORDS.map((w) => ({ ...applyOverride(w), deck: "core" }));

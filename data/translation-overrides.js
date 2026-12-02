@@ -24,8 +24,8 @@ export const TRANSLATION_OVERRIDES = {
   },
   "w0010": {
     "he": "לתמוך ב־, להמליץ על",
-    "he_extra": "דוגל",
-    "review": true
+    "he_extra": "פועל: לתמוך ב־, להמליץ על / שם: דוגל, תומך",
+    "learn_display": "פועל: לתמוך ב־, להמליץ על / שם: דוגל, תומך"
   },
   "w0011": {
     "he": "לטעון",
@@ -137,8 +137,7 @@ export const TRANSLATION_OVERRIDES = {
   },
   "w0077": {
     "he": "לעכב, להפריע",
-    "he_extra": "אחורי",
-    "review": true
+    "he_extra": "אחורי"
   },
   "w0081": {
     "he": "להדגים, לאייר",
@@ -154,8 +153,8 @@ export const TRANSLATION_OVERRIDES = {
   },
   "w0086": {
     "he": "לנטות, להטות",
-    "he_extra": "שיפוע",
-    "review": true
+    "he_extra": "פועל: לנטות, להטות / שם: שיפוע",
+    "learn_display": "פועל: לנטות, להטות / שם: שיפוע"
   },
   "w0087": {
     "he": "לאגד",
@@ -223,8 +222,8 @@ export const TRANSLATION_OVERRIDES = {
   },
   "w0126": {
     "he": "לגרום ל־, לעורר",
-    "he_extra": "מיידי",
-    "review": true
+    "he_extra": "פועל: לגרום ל־, לעורר / תואר: מיידי",
+    "learn_display": "פועל: לגרום ל־, לעורר / תואר: מיידי"
   },
   "w0128": {
     "he": "לרדוף",
@@ -320,8 +319,7 @@ export const TRANSLATION_OVERRIDES = {
   },
   "w0209": {
     "he": "ניכר, ממשי",
-    "he_extra": "בולט",
-    "review": true
+    "he_extra": "בולט"
   },
   "w0216": {
     "he": "מעורפל🌫",
