@@ -256,7 +256,10 @@ try {
         .join(" · ").replace(/\s+/g, " ").trim().slice(0, 300);
       const err = String(e && e.stack || raw).replace(/\s+/g, " ").slice(0, 400);
       console.log("SKIP  WebKit unavailable: " + why);
-      results.push({ name: "WebKit: browser available", ok: true, skipped: true, detail: why });
+      results.push({
+        name: "WebKit: browser available", ok: true, skipped: true,
+        detail: (why || "launch failed") + (missing.trim() ? " || MISSING: " + missing.trim().replace(/\s+/g, " ") : " || no ldd detail"),
+      });
     }
     if (wkReady) {
       const ctx = await webkit.newContext({
