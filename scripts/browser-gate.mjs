@@ -303,7 +303,17 @@ const failed = results.filter((r) => !r.ok);
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), JSON.stringify({ total: results.length, failed: failed.length, results, report }, null, 2));
 
+// GitHub Actions annotation: makes the verdict (and whether WebKit really ran)
+// readable from the checks API even when job logs are unavailable.
+const wk = results.find((r) => r.name.startsWith("WebKit"));
+const summary = [
+  `gate: ${results.length - failed.length}/${results.length} passed`,
+  `WebKit: ${wk ? (wk.skipped ? "SKIPPED (browser unavailable)" : "RAN") : "not executed"}`,
+  `failures: ${failed.length}`,
+].join(" · ");
+if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Browser gate::${summary}`);
 console.log(`\n——— browser gate: ${results.length - failed.length}/${results.length} passed ———`);
+console.log(summary);
 if (failed.length) {
   console.log("FAILURES:");
   for (const f of failed) console.log("  • " + f.name + (f.detail ? "  — " + f.detail : ""));
