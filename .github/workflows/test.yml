@@ -39,4 +39,9 @@ jobs:
       - name: Integration tests
         run: |
           sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test.mjs
+          sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test-dashboard-assertions.mjs
           node scripts/test.mjs
+          node scripts/test-fixtures.mjs
+          node scripts/test-sw.mjs
+          node scripts/test-v1-to-v2-update.mjs
+          node scripts/test-dashboard-assertions.mjs

@@ -87,12 +87,82 @@ function renderRoute() {
   try {
     cfg.mod.render(main, go, coerce(params));
   } catch (err) {
-    console.error(err);
-    main.append(el("div", { class: "card" },
-      el("h2", {}, "משהו השתבש"),
-      el("p", { class: "muted small" }, String(err.message)),
-      el("button", { class: "btn primary", onclick: () => go("dashboard") }, "חזרה ללוח הבקרה")));
+    console.error("Render error in route [" + route + "]:", err);
+    renderErrorBoundary(main, err, () => renderRoute());
   }
+}
+
+function renderErrorBoundary(container, err, retryFn) {
+  container.innerHTML = "";
+  const errMessage = err?.stack || err?.message || String(err);
+  
+  const copyDiagBtn = el("button", {
+    class: "btn sm",
+    onclick: async () => {
+      const diag = `Amirnet 134 Error Report:
+Route: ${location.hash}
+Date: ${new Date().toISOString()}
+UserAgent: ${navigator.userAgent}
+Error: ${errMessage}`;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(diag);
+          toast("פרטי השגיאה הועתקו ללוח", "ok");
+        } else {
+          prompt("העתק פרטי שגיאה:", diag);
+        }
+      } catch (e) {
+        prompt("העתק פרטי שגיאה:", diag);
+      }
+    }
+  }, "📋 העתק פרטי שגיאה (Copy diagnostics)");
+
+  const reloadBtn = el("button", {
+    class: "btn sm primary",
+    onclick: () => {
+      if (typeof retryFn === "function") retryFn();
+      else window.location.reload();
+    }
+  }, "🔄 נסה שוב (Reload)");
+
+  const resetCacheBtn = el("button", {
+    class: "btn sm",
+    style: "background:#334155;color:#fff",
+    onclick: async () => {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const r of regs) await r.unregister();
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          for (const k of keys) await caches.delete(k);
+        }
+      } catch (e) {}
+      window.location.replace(window.location.pathname + "?v=" + Date.now());
+    }
+  }, "🧹 איפוס מטמון (Reset app cache - keeps data)");
+
+  const panel = el("div", {
+    class: "card error-boundary",
+    style: "max-width:680px;margin:30px auto;border:2px solid #ef4444;background:#18101a;padding:24px;border-radius:16px;box-shadow:0 12px 30px rgba(239,68,68,0.2)"
+  },
+    el("div", { class: "row", style: "gap:10px;margin-bottom:12px;color:#f87171;font-weight:800;font-size:18px" },
+      el("span", {}, "⚠️"),
+      el("span", {}, "שגיאה בטעינת המסך")),
+    el("p", { class: "small", style: "color:#fca5a5;line-height:1.6;margin:0 0 16px" },
+      "אירעה שגיאה בעיבוד הנתונים במסך זה. הנתונים שלכם שמורים. ניתן לנסות לטעון מחדש או לאפס את מטמון האפליקציה."),
+    el("pre", {
+      style: "background:#09050d;border:1px solid #3b111a;color:#fca5a5;padding:12px;border-radius:8px;font-size:12px;overflow-x:auto;direction:ltr;text-align:left;max-height:180px;margin:0 0 16px"
+    }, errMessage),
+    el("div", { class: "row", style: "gap:10px;flex-wrap:wrap" },
+      reloadBtn,
+      copyDiagBtn,
+      resetCacheBtn)
+  );
+
+  container.append(panel);
+}
 }
 
 const SUBTITLES = {

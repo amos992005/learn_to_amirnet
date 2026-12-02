@@ -94,7 +94,7 @@ export function migrateState(rawObj, rawString = null) {
     const clean = defaultState();
     if (rawObj.settings) {
       const preserved = { ...rawObj.settings };
-      // Keep name, sound, ttsRate, etc. Ensure quota = 40, examDate
+      // Keep name, sound, ttsRate, etc. Ensure quota = 40, examDate resets to 2027-01-15
       clean.settings = {
         ...clean.settings,
         name: preserved.name || "",
@@ -102,7 +102,7 @@ export function migrateState(rawObj, rawString = null) {
         ttsRate: preserved.ttsRate || 0.95,
         reflexSeconds: preserved.reflexSeconds || 4,
         dailyQuota: 40,
-        examDate: preserved.examDate || CONFIG.examDate || "2027-01-15",
+        examDate: CONFIG.examDate || "2027-01-15",
       };
     }
     return clean;

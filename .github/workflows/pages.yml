@@ -25,10 +25,10 @@ jobs:
           DATE_ONLY=$(date -u +"%Y-%m-%d")
           
           # 1. Generate data/version.json
-          echo "{"version": "$SHORT_SHA", "commit": "$SHORT_SHA", "buildDate": "$BUILD_DATE"}" > data/version.json
+          echo "{\"version\": \"$SHORT_SHA\", \"commit\": \"$SHORT_SHA\", \"buildDate\": \"$BUILD_DATE\"}" > data/version.json
           
           # 2. Generate data/build-info.js
-          echo "export const BUILD_INFO = { version: "$SHORT_SHA", commit: "$SHORT_SHA", buildDate: "$BUILD_DATE" };" > data/build-info.js
+          echo "export const BUILD_INFO = { version: \"$SHORT_SHA\", commit: \"$SHORT_SHA\", buildDate: \"$BUILD_DATE\" };" > data/build-info.js
           
           # 3. Inject BUILD_ID into sw.js
           sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js

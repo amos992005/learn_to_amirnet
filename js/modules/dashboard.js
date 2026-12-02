@@ -4,6 +4,7 @@
 import * as S from "../store.js";
 import { el, pct, fmtDate, toast } from "../ui.js";
 import { describe } from "../timing.js";
+import { daysUntilExam } from "../config.js";
 import { celebrateInline } from "./path.js";
 
 export function render(root, go) {
@@ -18,7 +19,7 @@ export function render(root, go) {
   const progress = S.pathProgress();
 
   const examDate = st.settings.examDate;
-  const daysLeft = Math.max(0, S.daysBetween(S.todayISO(), examDate));
+  const daysLeft = daysUntilExam(examDate);
 
 
   const examAgg = examTotals();

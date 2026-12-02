@@ -46,14 +46,17 @@ export function wordsPerDayFor(day) {
 }
 
 /**
- * Calculate remaining calendar days from today until examDate (2027-01-15).
+ * Calculate remaining calendar days from now (or provided Date/ISO) until examDate (2027-01-15).
+ * Single helper for the application.
  */
-export function daysUntilExam(targetDateStr = CONFIG.examDate) {
+export function daysUntilExam(targetDateStr = CONFIG.examDate, nowDate = new Date()) {
   if (!targetDateStr) return null;
-  const target = new Date(targetDateStr);
-  const now = new Date();
+  const target = new Date(targetDateStr + (targetDateStr.length === 10 ? "T00:00:00Z" : ""));
+  const now = typeof nowDate === "string" 
+    ? new Date(nowDate + (nowDate.length === 10 ? "T00:00:00Z" : "")) 
+    : new Date(Date.UTC(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate()));
   const diffTime = target.getTime() - now.getTime();
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return Math.max(0, Math.round(diffTime / (1000 * 60 * 60 * 24)));
 }
 
 /**
