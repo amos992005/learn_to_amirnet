@@ -88,8 +88,8 @@ const HEADER_DEFS = new Set([
   "hebrew definition", "answer", "hebrew translation",
 ]);
 
-export const normalize = (s) =>
-  String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+import { normalize } from "../../js/normalize.js";
+export { normalize };
 
 /** Heuristic header detection for a 2-column term/definition export. */
 export function looksLikeHeader(row) {

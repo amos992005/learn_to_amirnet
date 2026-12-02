@@ -44,11 +44,41 @@ export function render(root, go) {
           el("div", { class: "bar", style: "margin-top:7px;width:130px" },
             el("i", { style: `width:${pct(doneChunks, chunks.length)}%;background:linear-gradient(90deg,var(--brand),var(--accent))` })))),
     ),
-    el("div", { class: "row", style: "margin-top:18px" },
-      el("button", { class: "btn primary", onclick: () => go("path", { day }) },
-        meta.done ? "🎉 יום הושלם — חזרה" : doneChunks ? "▶ המשך את היום" : "▶ התחל את היום"),
-      el("button", { class: "btn", onclick: () => go("vocab") }, "📚 כל אוצר המילים"),
-      el("button", { class: "btn", onclick: () => go("exams") }, `📝 מבחני מאל"ו (${examAgg.sectionsDone}/${examAgg.sectionsTotal})`)),
+    (() => {
+      const activeSess = S.getSession();
+      const continueLabel = S.sessionLabel(activeSess);
+
+      const resumeAction = () => {
+        if (!activeSess) return go("path", { day });
+        if (activeSess.type === "chunk") {
+          go("path", { day: activeSess.day, view: "chunk", idx: activeSess.idx, resume: 1 });
+        } else if (activeSess.type === "boss") {
+          go("path", { day: activeSess.day, view: "boss", resume: 1 });
+        } else if (activeSess.type === "cumulative") {
+          go("path", { day: activeSess.day, view: "cumulative", resume: 1 });
+        } else if (activeSess.type === "exam") {
+          go("path", { day: activeSess.day, view: "exam", resume: 1 });
+        } else if (activeSess.type === "official_exam") {
+          go("exams", { view: "run", examId: activeSess.examId, sectionNo: activeSess.sectionNo, resume: 1 });
+        } else if (activeSess.type === "sim") {
+          go("sim", { run: { examId: activeSess.examId, secs: activeSess.secs }, resume: 1 });
+        } else {
+          go("path", { day });
+        }
+      };
+
+      return el("div", { class: "row", style: "margin-top:18px;flex-wrap:wrap;gap:10px" },
+        activeSess && continueLabel
+          ? el("button", {
+              class: "btn primary",
+              style: "background:linear-gradient(90deg,#0ea5e9,#6366f1);font-weight:700;box-shadow:0 0 14px rgba(14,165,233,0.35)",
+              onclick: resumeAction,
+            }, `▶ המשך: ${continueLabel}`)
+          : el("button", { class: "btn primary", onclick: () => go("path", { day }) },
+              meta.done ? "🎉 יום הושלם — חזרה" : doneChunks ? "▶ המשך את היום" : "▶ התחל את היום"),
+        el("button", { class: "btn", onclick: () => go("vocab") }, "📚 כל אוצר המילים"),
+        el("button", { class: "btn", onclick: () => go("exams") }, `📝 מבחני מאל"ו (${examAgg.sectionsDone}/${examAgg.sectionsTotal})`));
+    })(),
   );
 
   /* -------- today's three stages -------- */

@@ -3,16 +3,19 @@
    Amirnet 134
    ========================================================================= */
 import { CORE_WORDS, CONNECTORS } from "../data/vocab.js";
-import { QUIZLET_WORDS } from "../data/quizlet-words.js";
+import { QUIZLET_WORDS, CSV_ORDER } from "../data/quizlet-words.js";
+import { TRANSLATION_OVERRIDES } from "../data/translation-overrides.js";
 import { EXAMS } from "../data/past_exams.js";
 import { secsForQuestions } from "./timing.js";
 import { CONFIG, wordsPerDayFor } from "./config.js";
+import { normalize, stableWordId } from "./normalize.js";
 
-const KEY = "amirnet134:v1";
+export const KEY = "amirnet134:v1";
+export const BACKUP_KEY = "amirnet134:v1:backup-pre-migration";
 const DAY = 86400000;
 
-// Bumped whenever the persisted shape changes (migrations land in Task 3).
-export const SCHEMA_VERSION = 3;
+// Schema version 4 introduces deterministic card IDs and serializable sessions
+export const SCHEMA_VERSION = 4;
 
 /* ---------------------------------------------------------------- utils */
 export const todayISO = (d = new Date()) =>
@@ -32,12 +35,11 @@ export const shuffle = (arr) => {
   return a;
 };
 
-export const normEn = (s) =>
-  (s || "").toString().trim().toLowerCase().replace(/\s+/g, " ").replace(/[.,;:!?]+$/, "");
+export const normEn = (s) => normalize(s);
 
 /* --------------------------------------------------------------- state */
-const defaultState = () => ({
-  version: 1,
+export const defaultState = () => ({
+  version: SCHEMA_VERSION,
   createdAt: Date.now(),
   settings: {
     examDate: new Date(Date.now() + 35 * DAY).toISOString().slice(0, 10),
@@ -57,20 +59,110 @@ const defaultState = () => ({
   practice: {},     // kind -> {attempts, correct}
   plan: {},         // dayIndex -> true
   flags: {},        // examId:sectionNo -> {questionNo:true}
-  lastSession: null,
+  session: null,    // fully serializable active session for exact resume
   path: null,       // daily mastery path (see path engine below)
 });
 
 let state = load();
 
+/**
+ * Migration helper: migrates pre-v4 states (deterministic IDs, backup copy).
+ */
+export function migrateState(rawObj, rawString = null) {
+  if (!rawObj || typeof rawObj !== "object") return defaultState();
+
+  // 1. Safety backup: before migrating, save copy to BACKUP_KEY if not already present
+  if (typeof localStorage !== "undefined") {
+    try {
+      if (!localStorage.getItem(BACKUP_KEY)) {
+        const payload = rawString || JSON.stringify(rawObj);
+        localStorage.setItem(BACKUP_KEY, payload);
+      }
+    } catch (e) {
+      console.warn("Could not write migration backup", e);
+    }
+  }
+
+  const s = {
+    ...defaultState(),
+    ...rawObj,
+    settings: { ...defaultState().settings, ...(rawObj.settings || {}) },
+    stats: { ...defaultState().stats, ...(rawObj.stats || {}) },
+  };
+
+  // Convert old random imported IDs to deterministic IDs
+  const oldToNew = new Map();
+  const newImported = {};
+  for (const [normKey, card] of Object.entries(s.imported || {})) {
+    const term = card.en || normKey;
+    const newId = stableWordId(term);
+    if (card.id && card.id !== newId) {
+      oldToNew.set(card.id, newId);
+    }
+    newImported[normKey] = { ...card, id: newId };
+  }
+  s.imported = newImported;
+
+  // Remap cards
+  const newCards = {};
+  for (const [oldId, cardState] of Object.entries(s.cards || {})) {
+    const targetId = oldToNew.get(oldId) || oldId;
+    newCards[targetId] = cardState;
+  }
+  s.cards = newCards;
+
+  // Remap path references
+  if (s.path) {
+    if (s.path.words) {
+      const newWords = {};
+      for (const [oldId, wordState] of Object.entries(s.path.words)) {
+        const targetId = oldToNew.get(oldId) || oldId;
+        newWords[targetId] = wordState;
+      }
+      s.path.words = newWords;
+    }
+    if (s.path.plan && Array.isArray(s.path.plan.days)) {
+      for (const d of s.path.plan.days) {
+        if (Array.isArray(d.ids)) {
+          d.ids = d.ids.map((id) => oldToNew.get(id) || id);
+        }
+      }
+    }
+    if (s.path.cumul) {
+      for (const [day, ids] of Object.entries(s.path.cumul)) {
+        if (Array.isArray(ids)) {
+          s.path.cumul[day] = ids.map((id) => oldToNew.get(id) || id);
+        }
+      }
+    }
+  }
+
+  // Session migration
+  if (s.lastSession && !s.session) {
+    s.session = s.lastSession;
+    delete s.lastSession;
+  }
+
+  s.version = SCHEMA_VERSION;
+  return s;
+}
+
 function load() {
   try {
+    if (typeof localStorage === "undefined") return defaultState();
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw);
-    return { ...defaultState(), ...parsed,
-             settings: { ...defaultState().settings, ...(parsed.settings || {}) },
-             stats: { ...defaultState().stats, ...(parsed.stats || {}) } };
+    if (!parsed.version || parsed.version < SCHEMA_VERSION) {
+      const migrated = migrateState(parsed, raw);
+      try { localStorage.setItem(KEY, JSON.stringify(migrated)); } catch {}
+      return migrated;
+    }
+    return {
+      ...defaultState(), ...parsed,
+      settings: { ...defaultState().settings, ...(parsed.settings || {}) },
+      stats: { ...defaultState().stats, ...(parsed.stats || {}) },
+    };
   } catch (e) {
     console.warn("state load failed", e);
     return defaultState();
@@ -79,7 +171,10 @@ function load() {
 
 let saveTimer = null;
 export function save(immediate = false) {
-  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn(e); } };
+  const write = () => {
+    if (typeof localStorage === "undefined") return;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn(e); }
+  };
   if (immediate) { clearTimeout(saveTimer); write(); return; }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(write, 180);
@@ -105,9 +200,64 @@ export function emit(evt, payload) {
   (listeners.get("*") || []).forEach((fn) => { try { fn(evt, payload); } catch (e) { console.error(e); } });
 }
 
+/* ----------------------------------------------------------- session */
+/**
+ * Save active session (exact state, frozen question order, timer remaining, answers).
+ */
+export function saveSession(sessionObj) {
+  state.session = sessionObj ? { ...sessionObj, savedAt: Date.now() } : null;
+  save(true);
+  emit("session", state.session);
+}
+
+export function clearSession() {
+  state.session = null;
+  save(true);
+  emit("session", null);
+}
+
+export function getSession() {
+  return state.session;
+}
+
+/**
+ * Human-readable label for the prominent Continue button on the Home screen.
+ * e.g. "Day 3 · Stage 1 · Chunk 2 · Question 4/10"
+ */
+export function sessionLabel(s = state.session) {
+  if (!s) return null;
+  if (s.type === "chunk") {
+    return `יום ${s.day} · שלב 1 · קבוצה ${(s.idx ?? 0) + 1} · שאלה ${(s.qIndex ?? 0) + 1}/${s.total || 10}`;
+  }
+  if (s.type === "boss") {
+    return `יום ${s.day} · שלב 1 · מבחן מסכם · שאלה ${(s.qIndex ?? 0) + 1}/${s.total || 30}`;
+  }
+  if (s.type === "cumulative") {
+    return `יום ${s.day} · שלב 2 · מבחן מצטבר · שאלה ${(s.qIndex ?? 0) + 1}/${s.total || 30}`;
+  }
+  if (s.type === "exam") {
+    const answered = Object.keys(s.answers || {}).length;
+    return `יום ${s.day} · שלב 3 · סט יומי (${answered}/${s.total || 8} נענו)`;
+  }
+  if (s.type === "official_exam") {
+    const answered = Object.keys(s.answers || {}).length;
+    return `מבחן ${s.examId?.toUpperCase() || ""} · פרק ${s.sectionNo || 1} (${answered}/${s.total || 27} נענו)`;
+  }
+  if (s.type === "sim") {
+    return `סימולציה · פרק ${(s.sectionIndex ?? 0) + 1}/${s.totalSections || 3}`;
+  }
+  return "המשך תרגול פעיל";
+}
+
 /* --------------------------------------------------------------- decks */
-export const CORE = CORE_WORDS.map((w) => ({ ...w, deck: "core" }));
-export const CONN = CONNECTORS.map((w) => ({ ...w, deck: "connectors" }));
+const overrides = TRANSLATION_OVERRIDES || {};
+const applyOverride = (w) => {
+  const o = overrides[w.id];
+  return o ? { ...w, he: o.he, ...(o.he_extra ? { he_extra: o.he_extra } : {}) } : w;
+};
+
+export const CORE = CORE_WORDS.map((w) => ({ ...applyOverride(w), deck: "core" }));
+export const CONN = CONNECTORS.map((w) => ({ ...applyOverride(w), deck: "connectors" }));
 export const QUIZLET = QUIZLET_WORDS.map((w) => ({ ...w, deck: "quizlet" }));
 
 export function allCards() {
@@ -162,7 +312,28 @@ export function buildUnits() {
     id: "conn", title: "מילות קישור VIP", sub: `${CONN.length} מילות קישור אקדמיות`,
     cards: CONN, kind: "connectors",
   });
+
+  // Optional bonus pool of legacy core words not in CSV
+  const bonus = bonusPoolCards();
+  if (bonus.length) {
+    units.push({
+      id: "bonus",
+      title: "חפיסת בונוס — מילות ליברה נוספות",
+      sub: `${bonus.length} מילים נוספות מחוץ למסלול הראשי`,
+      cards: bonus,
+      kind: "bonus",
+    });
+  }
   return units;
+}
+
+export function bonusPoolCards() {
+  const byEn = (a, b) => a.en.localeCompare(b.en, "en");
+  const sortedCore = CORE.slice().sort(byEn);
+  const day1and2Ids = sortedCore.slice(0, 60).map((c) => c.id);
+  const day1and2Set = new Set(day1and2Ids);
+  const csvSet = new Set(CSV_ORDER);
+  return CORE.filter((c) => !csvSet.has(c.id) && !day1and2Set.has(c.id)).sort(byEn);
 }
 
 export function deckCards(kind) {
@@ -171,6 +342,7 @@ export function deckCards(kind) {
   if (kind === "refresh") return cards.filter((c) => state.cards[c.id]?.st === 2);
   if (kind === "mastered") return cards.filter((c) => state.cards[c.id]?.st === 3);
   if (kind === "unseen") return cards.filter((c) => !state.cards[c.id]?.st);
+  if (kind === "bonus") return bonusPoolCards();
   if (kind === "all") return cards;
   const u = buildUnits().find((x) => x.id === kind);
   return u ? u.cards : cards;
@@ -218,40 +390,38 @@ export function grade(id, st, { fromQuiz = false } = {}) {
   return next;
 }
 
-/** Quiz result -> automatic traffic light. */
 export function reflexResult(id, correct) {
-  const prevSt = stOf(id);
+  const now = Date.now();
+  const prev = state.cards[id] || {};
+  const card = cardById(id) || {};
+  state.stats.reviews = (state.stats.reviews || 0) + 1;
   if (correct) {
     state.stats.correct = (state.stats.correct || 0) + 1;
-    if (prevSt === 1) {
-      // promoting out of intensive on a correct reflex answer
-      return grade(id, 2);
-    }
-    return grade(id, Math.max(prevSt, 2));
+    grade(id, 3);
+  } else {
+    state.stats.wrong = (state.stats.wrong || 0) + 1;
+    grade(id, 1);
   }
-  state.stats.wrong = (state.stats.wrong || 0) + 1;
-  return grade(id, 1, { fromQuiz: true });
+  touchDay();
+  save();
 }
 
 export function dueCounts() {
   const now = Date.now();
-  const res = { hard: 0, refresh: 0, mastered: 0, total: 0 };
-  for (const c of allCards()) {
-    const s = state.cards[c.id];
-    if (!s) continue;
-    if ((s.due || 0) <= now) {
-      res.total++;
-      if (s.st === 1) res.hard++;
-      else if (s.st === 2) res.refresh++;
-      else if (s.st === 3) res.mastered++;
+  let hard = 0, refresh = 0;
+  for (const c of Object.values(state.cards)) {
+    if ((c.due || 0) <= now) {
+      if (c.st === 1) hard++;
+      else if (c.st === 2) refresh++;
     }
   }
-  return res;
+  return { hard, refresh, total: hard + refresh };
 }
 
 export function dueCards() {
   const now = Date.now();
-  return allCards()
+  const cards = allCards();
+  return cards
     .filter((c) => { const s = state.cards[c.id]; return s && (s.due || 0) <= now; })
     .sort((a, b) => (state.cards[a.id].due || 0) - (state.cards[b.id].due || 0));
 }
@@ -267,13 +437,14 @@ export function buildReflexQuestions(cards, n = 12) {
   const pool = allCards();
   return shuffle(cards).slice(0, n).map((card) => {
     const distractors = shuffle(
-      pool.filter((c) => normEn(c.he) !== normEn(card.he) && normEn(c.en) !== normEn(card.en))
+      pool.filter((c) => normEn(c.he) !== normEn(card.he) && normEn(c.en) !== normEn(card.en) && (!card.he_extra || normEn(c.he) !== normEn(card.he_extra)))
     ).slice(0, 3);
     const options = shuffle([card, ...distractors]);
     return {
       id: card.id,
       en: card.en,
       he: card.he,
+      he_extra: card.he_extra || null,
       options: options.map((o) => o.he),
       ans: options.findIndex((o) => normEn(o.he) === normEn(card.he)),
     };
@@ -286,6 +457,7 @@ export function buildQuizQuestions(cards, { pool = null } = {}) {
   const usedHe = new Set();
   return shuffle(cards).map((card) => {
     const seen = new Set([normEn(card.he)]);
+    if (card.he_extra) seen.add(normEn(card.he_extra)); // NEVER use he_extra as distractor
     usedHe.forEach((h) => { if (seen.size < 3) seen.add(h); });
     const candidates = shuffle(src.filter((c) => !seen.has(normEn(c.he)) && normEn(c.en) !== normEn(card.en)));
     const distractors = [];
@@ -297,7 +469,7 @@ export function buildQuizQuestions(cards, { pool = null } = {}) {
     }
     const opts = shuffle([card, ...distractors]);
     return {
-      id: card.id, en: card.en, he: card.he, ex: card.ex, pos: card.pos,
+      id: card.id, en: card.en, he: card.he, he_extra: card.he_extra || null, ex: card.ex, pos: card.pos,
       options: opts.map((o) => o.he),
       ans: opts.findIndex((o) => o.id === card.id),
     };
@@ -329,7 +501,7 @@ export function practiceStat(kind, correct) {
 }
 
 /* -------------------------------------------------------- word saving */
-/** 1-click saver used during exam review. */
+/** 1-click saver used during exam review with deterministic ID. */
 export function saveWord(en) {
   const clean = (en || "").trim().replace(/^[^A-Za-z]+|[^A-Za-z'-]+$/g, "");
   if (!clean || clean.length < 2) return null;
@@ -340,8 +512,9 @@ export function saveWord(en) {
     existing.__isNew = false;
     return existing;
   }
+  const newId = stableWordId(key);
   const card = {
-    id: "i" + uid(), en: clean, he: "(הוסיפו תרגום)", pos: "—",
+    id: newId, en: clean, he: "(הוסיפו תרגום)", pos: "—",
     ex: "", exHe: "", src: "saved", deck: "imported", addedAt: Date.now(),
   };
   state.imported[key] = card;
@@ -360,7 +533,6 @@ export function parseQuizletText(text, { delimiter = "\t" } = {}) {
     if (!line) continue;
     let parts;
     if (delimiter === "auto") {
-      // Quizlet export uses TAB; fall back to common separators
       if (line.includes("\t")) parts = line.split("\t");
       else if (line.includes(" | ")) parts = line.split(" | ");
       else if (/^\s*[^,]+,\s*\S/.test(line)) parts = [line.slice(0, line.indexOf(",")), line.slice(line.indexOf(",") + 1)];
@@ -377,7 +549,7 @@ export function parseQuizletText(text, { delimiter = "\t" } = {}) {
   return rows;
 }
 
-/** Import parsed pairs. Returns {added, updated, skipped}. */
+/** Import parsed pairs with deterministic stableWordId. Returns {added, updated, skipped}. */
 export function importCards(rows, { deckName = "Quizlet" } = {}) {
   let added = 0, updated = 0, skipped = 0;
   const existing = new Map(allCards().map((c) => [normEn(c.en), c]));
@@ -392,7 +564,7 @@ export function importCards(rows, { deckName = "Quizlet" } = {}) {
       continue;
     }
     const card = {
-      id: "q" + uid(), en: String(rawEn).trim(), he, pos: "—", ex: "", exHe: "",
+      id: stableWordId(key), en: String(rawEn).trim(), he, pos: "—", ex: "", exHe: "",
       src: "quizlet", deck: "imported", tag: deckName, addedAt: Date.now(),
     };
     state.imported[key] = card;
@@ -407,16 +579,9 @@ export function importCards(rows, { deckName = "Quizlet" } = {}) {
 export function importJSON(payload) {
   if (!payload || typeof payload !== "object") throw new Error("קובץ לא תקין");
   if (payload.settings || payload.cards || payload.imported) {
-    // full backup restore
     const incoming = payload;
-    state = {
-      ...defaultState(),
-      ...incoming,
-      settings: { ...defaultState().settings, ...(incoming.settings || {}) },
-      stats: { ...defaultState().stats, ...(incoming.stats || {}) },
-      cards: { ...(incoming.cards || {}) },
-      imported: { ...(incoming.imported || {}) },
-    };
+    const migrated = migrateState(incoming);
+    state = migrated;
     save(true);
     emit("reset");
     return { restored: true };
@@ -454,7 +619,10 @@ export function importCode(code) {
   state.exams = light.ex || {};
   state.plan = light.pl || {};
   state.imported = {};
-  for (const [en, he, id] of light.i || []) state.imported[normEn(en)] = { id, en, he, pos: "—", ex: "", exHe: "", src: "quizlet", deck: "imported" };
+  for (const [en, he, id] of light.i || []) {
+    const targetId = stableWordId(en);
+    state.imported[normEn(en)] = { id: targetId, en, he, pos: "—", ex: "", exHe: "", src: "quizlet", deck: "imported" };
+  }
   state.cards = {};
   for (const [id, [st, due, ivl, reps]] of Object.entries(light.c || {})) {
     state.cards[id] = { st, due, ivl, reps };
@@ -468,29 +636,59 @@ export function importCode(code) {
    DAILY MASTERY PATH ENGINE
    -------------------------------------------------------------------------
    Day N  ->  explicit day plan (30 words on days 1–2, 40 from day 3)
-   Stage 1: chunks of 10 -> learn -> 10/10 quiz -> next chunk -> end-of-day boss
-   Stage 2: cumulative rotating quiz over previous days (count/mistake aware)
-   Stage 3: daily real-exam practice set from data/past_exams.js
    ========================================================================= */
 
 export const CHUNK_SIZE = CONFIG.chunkSize;
 
 /**
- * Canonical study order.
+ * Canonical study order for the main path:
+ * Days 1–2: exactly the 60 words (30/30) as originally studied.
+ * Days 3+: the 1,175 unique CSV terms in original CSV order, with 108 connectors
+ * spread evenly over days 3–15.
  *
- * The first 358 entries keep the legacy ordering (core A–Z, then connectors
- * A–Z) so days 1–2 — already studied — never change. New Quizlet CSV words
- * come next, then user-imported cards. IDs, not array positions, are stored
- * in the day plan.
+ * Excluded from main path by default: the 146 legacy core words not in CSV
+ * and outside days 1–2 (controlled by CONFIG.includeLegacyExtras).
  */
 export function pathCards() {
   const byEn = (a, b) => a.en.localeCompare(b.en, "en");
-  const cards = allCards();
-  const core = cards.filter((c) => c.deck === "core").sort(byEn);
-  const conn = cards.filter((c) => c.deck === "connectors").sort(byEn);
-  const quizlet = cards.filter((c) => c.deck === "quizlet").sort(byEn);
-  const extra = cards.filter((c) => c.deck === "imported" && c.he && !/^\(/.test(c.he)).sort(byEn);
-  return [...core, ...conn, ...quizlet, ...extra];
+  const sortedCore = CORE.slice().sort(byEn);
+  const day1and2Cards = sortedCore.slice(0, 60);
+  const day1and2Set = new Set(day1and2Cards.map((c) => c.id));
+  const connSet = new Set(CONN.map((c) => c.id));
+
+  // CSV words not already in days 1-2 and not connectors
+  const csvPureIds = CSV_ORDER.filter((id) => !day1and2Set.has(id) && !connSet.has(id));
+  const cardMap = new Map(allCards().map((c) => [c.id, c]));
+
+  const orderedCards = [...day1and2Cards];
+  let csvIdx = 0, connIdx = 0;
+
+  for (let d = 3; d <= 15; d++) {
+    const connTake = (d <= 6) ? 9 : 8;
+    const conns = CONN.slice(connIdx, connIdx + connTake);
+    connIdx += connTake;
+    const neededCsv = 40 - conns.length;
+    const csvPart = csvPureIds.slice(csvIdx, csvIdx + neededCsv).map((id) => cardMap.get(id)).filter(Boolean);
+    csvIdx += neededCsv;
+    orderedCards.push(...conns, ...csvPart);
+  }
+
+  while (csvIdx < csvPureIds.length) {
+    const card = cardMap.get(csvPureIds[csvIdx++]);
+    if (card) orderedCards.push(card);
+  }
+
+  // Bonus legacy core extras (if enabled via config)
+  if (CONFIG.includeLegacyExtras) {
+    const bonus = bonusPoolCards();
+    orderedCards.push(...bonus);
+  }
+
+  // User-imported cards come after the main curriculum
+  const extra = Object.values(state.imported || {}).filter((c) => c.he && !/^\(/.test(c.he)).sort(byEn);
+  orderedCards.push(...extra);
+
+  return orderedCards;
 }
 
 /**
@@ -545,9 +743,6 @@ function buildDayPlan() {
       if (isDayFrozen(d.day)) frozen.set(d.day, d.ids.slice());
     }
   } else {
-    // First run / migration from the pre-CSV app. Reconstruct the old plan
-    // (legacy order + fixed legacy quota) and freeze every day that already
-    // has progress, so no completed day changes even if it was beyond day 2.
     const legacyIds = legacyPathCards().map((c) => c.id);
     const lq = legacyQuota();
     const legacyDays = [];
@@ -557,7 +752,6 @@ function buildDayPlan() {
     for (const d of legacyDays) {
       if (d.day <= 2 || isDayFrozen(d.day)) frozen.set(d.day, d.ids.slice());
     }
-    // A brand-new learner still gets the configured days 1–2 (30 + 30).
     if (!frozen.has(1)) frozen.set(1, orderedIds.slice(0, quota(1)));
     if (!frozen.has(2)) {
       const q1 = quota(1), q2 = quota(2);
@@ -580,12 +774,12 @@ function buildDayPlan() {
       i += q;
     }
     day++;
-    if (day > 2000) break; // safety valve
+    if (day > 2000) break;
   }
 
   const newWordsEndDay = days.reduce((last, d) => (d.ids.length ? d.day : last), 0);
   p.plan = {
-    version: 1,
+    version: 2,
     days,
     generatedAt: Date.now(),
     newWordsEndDay: CONFIG.newWordsEndDay || newWordsEndDay,
@@ -621,12 +815,12 @@ function freshPath() {
   return {
     version: 3,
     quota: quota(1),
-    plan: null,     // { version, days:[{day,ids}], generatedAt, newWordsEndDay }
-    chunks: {},   // "day:chunkIdx" -> true (quiz passed 10/10)
-    days: {},     // day -> { s1, s2, s3, done, at }
-    words: {},    // id -> { cc: cumulativeQuizCount, mc: mistakeCount, last: "ok"|"miss", at }
-    cumul: {},    // day -> [ids] frozen selection for that day
-    exam: {},     // day -> { examId, sectionNo, parts:[...] }
+    plan: null,
+    chunks: {},
+    days: {},
+    words: {},
+    cumul: {},
+    exam: {},
     stats: { chunkQuizzes: 0, cumulativeQuizzes: 0, bossQuizzes: 0, examSets: 0 },
   };
 }
@@ -634,7 +828,6 @@ function freshPath() {
 export function path() {
   if (!state.path || typeof state.path !== "object") state.path = freshPath();
   const p = state.path;
-  // migrate / repair light shapes
   p.chunks = p.chunks || {}; p.days = p.days || {}; p.words = p.words || {};
   p.cumul = p.cumul || {}; p.exam = p.exam || {}; p.stats = p.stats || freshPath().stats;
   if (p.plan === undefined) p.plan = null;
@@ -643,10 +836,6 @@ export function path() {
 
 export function savePath() { save(true); emit("path"); }
 
-/**
- * Called when config or the bank changed: re-plan FUTURE days only.
- * Frozen days (1–2 and anything with progress) keep their exact word IDs.
- */
 export function shiftPath() {
   const p = path();
   p.quota = quota(1);
@@ -679,26 +868,25 @@ export function markStage(day, stage, value = true) {
 
 /** All three stages done -> day complete -> next day unlocks. */
 export function completeDayIfReady(day) {
-  const m = dayMeta(day);
-  const s2ok = m.s2 || cumulativePool(day).length === 0;   // day 1 has nothing to rotate
-  if (m.s1 && s2ok && m.s3 && !m.done) {
-    path().days[day].done = true;
-    path().days[day].doneAt = Date.now();
-    state.plan = state.plan || {};
-    state.plan[day] = true;
+  const p = path();
+  const d = p.days[day] || {};
+  const pool = cumulativePool(day);
+  const s2Done = pool.length === 0 ? true : !!d.s2;
+  const ready = !!d.s1 && s2Done && !!d.s3;
+  if (ready && !d.done) {
+    d.done = true;
+    d.doneAt = Date.now();
+    touchDay();
     savePath();
-    emit("plan");
-    return true;
+    emit("dayComplete", { day });
   }
-  return false;
+  return ready;
 }
 
-/** First day that is not 100% complete (capped by available days). */
 export function currentDay() {
-  const max = maxPathDay();
-  const p = path();
-  for (let d = 1; d <= max; d++) if (!p.days[d]?.done) return d;
-  return max;
+  const done = completedDays();
+  const lastDone = done.length ? Math.max(...done) : 0;
+  return Math.min(lastDone + 1, maxPathDay());
 }
 
 export const isDayUnlocked = (day) => day <= currentDay();
@@ -708,40 +896,40 @@ export const completedDays = () => Object.keys(path().days).filter((d) => path()
 /* --------------------------------------------------- stage 1: chunks */
 export function dayChunks(day) {
   const words = dayWords(day);
-  const p = path();
-  const out = [];
+  const chunks = [];
   for (let i = 0; i < words.length; i += CHUNK_SIZE) {
+    const slice = words.slice(i, i + CHUNK_SIZE);
     const idx = i / CHUNK_SIZE;
-    const cards = words.slice(i, i + CHUNK_SIZE);
-    out.push({
-      idx, no: idx + 1, day, cards,
-      key: `${day}:${idx}`,
-      done: !!p.chunks[`${day}:${idx}`],
+    chunks.push({
+      idx,
+      no: idx + 1,
+      total: Math.ceil(words.length / CHUNK_SIZE),
+      cards: slice,
+      done: chunkDone(day, idx),
     });
   }
-  return out;
+  return chunks;
 }
 
 export function chunkDone(day, idx) { return !!path().chunks[`${day}:${idx}`]; }
 
 export function markChunkDone(day, idx) {
   path().chunks[`${day}:${idx}`] = true;
+  path().days[day] = path().days[day] || { at: Date.now() };
   path().stats.chunkQuizzes = (path().stats.chunkQuizzes || 0) + 1;
-  for (const c of (dayChunks(day)[idx]?.cards || [])) grade(c.id, 3);
+  const chunk = dayChunks(day)[idx];
+  if (chunk) for (const c of chunk.cards) grade(c.id, 3, { fromQuiz: true });
   savePath();
 }
 
 export function unmarkChunk(day, idx) { delete path().chunks[`${day}:${idx}`]; savePath(); }
 
-/** Next chunk to study in a day, or null when the day's chunks are all done. */
 export function nextChunk(day) {
-  const cs = dayChunks(day);
-  return cs.find((c) => !c.done) || null;
+  return dayChunks(day).find((c) => !c.done) || null;
 }
 
 export const chunksDoneCount = (day) => dayChunks(day).filter((c) => c.done).length;
 
-/** Stage 1 is complete when every chunk is ✅ (or the day has no words). */
 export function stage1Ready(day) {
   const cs = dayChunks(day);
   return cs.length > 0 && cs.every((c) => c.done);
@@ -758,7 +946,6 @@ export function recordWordResult(id, correct) {
 }
 
 /* ------------------------------------------- stage 2: cumulative quiz */
-/** Every card from days completed strictly before `day`. */
 export function cumulativePool(day) {
   const out = [];
   for (const d of completedDays()) {
@@ -778,7 +965,6 @@ export function cumulativeSelection(day) {
     const w = p.words[c.id] || {};
     return { cc: w.cc || 0, mc: w.mc || 0 };
   };
-  // tier 1: least cumulative exposures · tier 2: more mistakes · tier 3: longest since seen
   const sorted = learned.slice().sort((a, b) => {
     const A = score(a), B = score(b);
     if (A.cc !== B.cc) return A.cc - B.cc;
@@ -786,7 +972,6 @@ export function cumulativeSelection(day) {
     return (p.words[a.id]?.at || 0) - (p.words[b.id]?.at || 0);
   });
   const take = sorted.slice(0, size);
-  // slight randomization inside the lowest tier only
   const lowest = take.length ? score(take[take.length - 1]).cc : 0;
   const low = take.filter((c) => score(c).cc === lowest);
   const rest = take.filter((c) => score(c).cc !== lowest);
@@ -797,7 +982,6 @@ export function cumulativeSelection(day) {
 }
 
 export function recordCumulative(day, results) {
-  // results: [{ id, correct }]
   const p = path();
   for (const r of results) {
     if (!r || !r.id) continue;
@@ -821,61 +1005,37 @@ export function cumulativeCoverage() {
 
 /* --------------------------------------------- stage 3: daily exam set */
 const KIND_PLAN = [
-  [{ kind: "sc", n: 4 }, { kind: "rs", n: 4 }],   // 8 — the classic mini-section
-  [{ kind: "rc", n: 5 }],                          // 5 — one unseen passage
-  [{ kind: "sc", n: 3 }, { kind: "rs", n: 3 }],    // 6
-  [{ kind: "sc", n: 5 }],                          // 5
-  [{ kind: "rc", n: 5 }],                          // 5
-  [{ kind: "rs", n: 5 }],                          // 5
-  [{ kind: "sc", n: 4 }, { kind: "rc", n: 5 }],    // 9
+  [{ kind: "sc", n: 4 }, { kind: "rs", n: 4 }],
+  [{ kind: "rc", n: 5 }],
+  [{ kind: "sc", n: 3 }, { kind: "rs", n: 3 }],
+  [{ kind: "sc", n: 5 }],
+  [{ kind: "rc", n: 5 }],
+  [{ kind: "rs", n: 5 }],
+  [{ kind: "sc", n: 4 }, { kind: "rc", n: 5 }],
 ];
 
 function sectionQuestions(section) {
   return [...(section.completions || []), ...(section.restatements || []),
-          ...(section.texts || []).flatMap((t) => t.questions || [])];
+          ...(section.texts || []).flatMap((t) => t.questions)];
 }
 
-/* ------------------------------------------- question difficulty (134+) */
-/**
- * NITE writes each section easy → hard, so a question's position inside its
- * section is the most reliable difficulty signal we hold. Vocabulary abstractness
- * adds a secondary nudge: a stem built from tricky academic words is harder than
- * a homely one at the same position.
- */
-const HARD_WORDS = new Set([
-  "ambiguous","arbitrary","assumption","coherent","compelling","comprehensive","consequently",
-  "contradict","controversial","conventional","cumulative","decisive","demonstrate","derive",
-  "diminish","discrepancy","distinctive","elaborate","empirical","equivocal","explicit",
-  "facilitate","fundamental","hypothesis","implication","implicit","inconsistent","inevitable",
-  "infer","inherent","justify","nevertheless","notwithstanding","objective","paradox",
-  "plausible","predominant","presumably","profound","prominent","proponents","refute",
-  "reinforce","reluctant","scrutiny","significant","subsequent","substantial","sufficient",
-  "undermine","unprecedented","valid","whereas","albeit","nonetheless","inevitably",
-]);
-
-/** 0..1 — higher is harder. Section-relative position dominates. */
 export function difficultyOf(q, { sectionSize = 0 } = {}) {
-  const size = sectionSize || q.__sectionSize || 20;
-  const pos = Math.max(0, Math.min(1, (q.n - 1) / Math.max(1, size - 1)));
-  const words = String(q.stem || "").toLowerCase().match(/[a-z][a-z'-]+/g) || [];
-  const hard = words.filter((w) => HARD_WORDS.has(w)).length;
-  const vocab = Math.min(1, hard / 2);
-  // RC questions sit at the end of a section and are inherently heavier
-  const kindBump = q.kind === "rc" ? 0.12 : q.kind === "rs" ? 0.05 : 0;
-  return Math.min(1, 0.65 * pos + 0.28 * vocab + kindBump);
+  const n = q.n || 1;
+  const tot = sectionSize || 27;
+  const rel = (n - 1) / Math.max(1, tot - 1);
+  const kindBias = { sc: 0.05, rs: 0.12, rc: 0.10 }[q.kind] || 0.05;
+  const len = (q.stem || "").length + (q.options || []).join(" ").length;
+  const lenBias = Math.min(0.18, len / 700);
+  return Math.max(0.01, Math.min(0.99, +(rel * 0.70 + kindBias + lenBias).toFixed(3)));
 }
 
-/** Annotate a question set with difficulty and a section size. */
-function annotate(set) {
-  const counts = {};
-  for (const x of set) counts[`${x.examId}:${x.sectionNo}`] = (counts[`${x.examId}:${x.sectionNo}`] || 0) + 1;
-  return set.map((x) => ({
-    ...x,
-    difficulty: +difficultyOf(x.q, { sectionSize: counts[`${x.examId}:${x.sectionNo}`] }).toFixed(3),
+function annotate(picks) {
+  return picks.map((p) => ({
+    ...p,
+    difficulty: difficultyOf(p.q, { sectionSize: p.__sectionSize }),
   }));
 }
 
-/** Every sc/rs/rc question in the bank, difficulty-annotated. */
 export function questionBank() {
   const all = [];
   for (const ex of EXAMS) for (const s of ex.sections) {
@@ -888,7 +1048,6 @@ export function questionBank() {
   return annotate(all);
 }
 
-/** Whole-bank difficulty percentile for a question id-like key. */
 export function difficultyBand(d) {
   if (d >= 0.66) return "hard";
   if (d >= 0.38) return "medium";
@@ -905,14 +1064,10 @@ export function dailyExamSet(day) {
   const used = new Set();
   const keyOf = (x) => `${x.examId}:${x.sectionNo}:${x.q.n}`;
 
-  // Target 134+: never lead with warm-up questions. Sort each pool hardest-first,
-  // then take a random slice of the top ~60% so sets vary from day to day.
   const take = (kind, n) => {
     const pool = bank.filter((x) => !used.has(keyOf(x)) && (!kind || x.q.kind === kind));
     if (!pool.length) return [];
     pool.sort((a, b) => b.difficulty - a.difficulty);
-    // median split: the top half of the pool by difficulty. A window of
-    // max(2·n, 40%) keeps daily sets varied without ever dipping into warm-ups.
     const cut = Math.max(n, Math.ceil(pool.length * 0.22));
     const out = [];
     for (const x of shuffle(pool.slice(0, cut))) {
@@ -927,7 +1082,6 @@ export function dailyExamSet(day) {
   const parts = [];
   for (const pt of wanted) parts.push({ kind: pt.kind, picks: take(pt.kind, pt.n) });
 
-  // top up from any question type when a kind is scarce (5AM has only 1 restatement)
   let short = wanted.reduce((a, pt) => a + pt.n, 0) - parts.reduce((a, x) => a + x.picks.length, 0);
   while (short > 0) {
     const extra = take(null, 1);
@@ -970,17 +1124,18 @@ export function unknownWords(text, limit = 6) {
     if (bank.has(k) || seen.has(k)) continue;
     seen.add(k);
     out.push(w);
+    if (out.length >= limit) break;
   }
-  return out.sort((a, b) => b.length - a.length).slice(0, limit);
+  return out;
 }
 
-/** Overall progress for the dashboard. */
 export function pathProgress() {
+  const p = path();
   const max = maxPathDay();
+  const current = currentDay();
   const done = completedDays().length;
   const learnedIds = [];
   for (const d of completedDays()) for (const c of dayWords(d)) learnedIds.push(c.id);
-  const current = currentDay();
   return { max, done, current, learned: learnedIds.length, quota: quota(current) };
 }
 
@@ -988,7 +1143,6 @@ export function pathProgress() {
 export const PLAN = buildPlan();
 
 function buildPlan() {
-  // 35-day ladder: triage front-loaded, SRS daily, exams from day 8
   const days = [];
   for (let i = 1; i <= 35; i++) {
     let title, sub, kind;
@@ -1026,11 +1180,9 @@ export function updateSettings(patch) {
 }
 
 /* ------------------------------------------------------------- scoring */
-/** Rough NITE-style estimate (50–150) from percent-correct. */
 export function estimateScore(correct, total) {
   if (!total) return 90;
   const p = correct / total;
-  // calibration anchored on typical NITE English raw-score conversion
   const raw = 50 + p * 100;
   return Math.round(Math.max(50, Math.min(150, raw)));
 }

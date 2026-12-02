@@ -19,10 +19,11 @@ const KIND_HE = { sc: "השלמת משפטים", rs: "ניסוח מחדש", rc: 
 /* ------------------------------------------------------------------ page */
 export function render(root, go, params = {}) {
   const day = Math.max(1, +(params.day || S.currentDay()));
-  if (params.view === "chunk") return chunkStudy(root, go, { day, idx: +(params.idx || 0) });
-  if (params.view === "boss") return bossQuiz(root, go, { day });
-  if (params.view === "cumulative") return cumulativeQuiz(root, go, { day });
-  if (params.view === "exam") return examSet(root, go, { day });
+  const resume = !!params.resume;
+  if (params.view === "chunk") return chunkStudy(root, go, { day, idx: +(params.idx || 0), resume });
+  if (params.view === "boss") return bossQuiz(root, go, { day, resume });
+  if (params.view === "cumulative") return cumulativeQuiz(root, go, { day, resume });
+  if (params.view === "exam") return examSet(root, go, { day, resume });
   renderDay(root, go, day);
 }
 
@@ -155,11 +156,13 @@ function topBar(day, title, sub, go) {
 }
 
 /* ------------------------------------------------ STAGE 1 · chunk learn */
-function chunkStudy(root, go, { day, idx }) {
+function chunkStudy(root, go, { day, idx, resume = false }) {
   const chunk = S.dayChunks(day)[idx];
   if (!chunk) { renderDay(root, go, day); return; }
   const cards = chunk.cards;
-  let phase = "learn";   // learn | game | quiz
+  const existingSess = S.getSession();
+  const isOurSess = existingSess && existingSess.type === "chunk" && existingSess.day === day && existingSess.idx === idx;
+  let phase = (resume && isOurSess && existingSess.phase) ? existingSess.phase : "learn";   // learn | game | quiz
   const host = el("div", {});
   root.append(host);
 
@@ -178,6 +181,7 @@ function chunkStudy(root, go, { day, idx }) {
   /* ---------- 1A · study + guided flashcards ---------- */
   function drawLearn() {
     phase = "learn";
+    S.saveSession({ type: "chunk", day, idx, phase: "learn", total: cards.length });
     const rows = cards.map((c) => el("div", { class: "learn-row" },
       el("div", { class: "grow" },
         el("div", { class: "en-w" }, c.en),
@@ -197,6 +201,7 @@ function chunkStudy(root, go, { day, idx }) {
   /* ---------- 1A2 · matching memory game (5 × 5) ---------- */
   function drawGame() {
     phase = "game";
+    S.saveSession({ type: "chunk", day, idx, phase: "game", total: cards.length });
     const set = cards.slice(0, 5);
     const items = S.shuffle([
       ...set.map((c) => ({ key: c.id, side: "en", text: c.en, id: c.id })),
@@ -256,14 +261,19 @@ function chunkStudy(root, go, { day, idx }) {
   function drawQuiz() {
     phase = "quiz";
     host.innerHTML = "";
-    const qs = S.buildQuizQuestions(cards, { pool: S.dayWords(day) });
+    const sess = S.getSession();
+    const isResumed = sess && sess.type === "chunk" && sess.day === day && sess.idx === idx && sess.phase === "quiz";
+    const qs = isResumed && sess.base ? sess.base : S.buildQuizQuestions(cards, { pool: S.dayWords(day) });
     quizRunner(host, {
       title: `בוחן שליטה · קבוצה ${chunk.no}`,
       sub: `${cards.length} מילים · סדר אקראי · חייב 100%`,
       questions: qs,
-      onExit: () => drawLearn(),
+      sessionMeta: { type: "chunk", day, idx, phase: "quiz" },
+      resumedState: isResumed ? sess : null,
+      onExit: () => { S.clearSession(); drawLearn(); },
       onWrong: (q) => S.grade(q.id, 1, { fromQuiz: true }),
       onFinish: (results, agg) => {
+        S.clearSession();
         if (agg.correct === agg.total) {
           S.markChunkDone(day, idx);
           chunkSuccess(agg, results);
@@ -290,13 +300,17 @@ function chunkStudy(root, go, { day, idx }) {
           el("button", { class: "btn ghost", onclick: () => go("path", { day }) }, "חזרה ליום"))));
   }
 
-  drawLearn();
+  if (phase === "quiz") drawQuiz();
+  else if (phase === "game") drawGame();
+  else drawLearn();
 }
 
 /* ------------------------------------------------ STAGE 1C · boss quiz */
-function bossQuiz(root, go, { day }) {
+function bossQuiz(root, go, { day, resume = false }) {
   const words = S.dayWords(day);
-  const qs = S.buildQuizQuestions(words, { pool: [] });
+  const sess = S.getSession();
+  const isResumed = sess && sess.type === "boss" && sess.day === day;
+  const qs = isResumed && sess.base ? sess.base : S.buildQuizQuestions(words, { pool: [] });
   const host = el("div", {});
   root.append(topBar(day, `🏆 מבחן מסכם · יום ${day}`, `כל ${words.length} המילים של היום · סדר אקראי · 100% חובה`, go), host);
   quizRunner(host, {
@@ -304,9 +318,12 @@ function bossQuiz(root, go, { day }) {
     sub: `${words.length} מילים מעורבבות`,
     questions: qs,
     mastery: true,
-    onExit: () => go("path", { day }),
+    sessionMeta: { type: "boss", day },
+    resumedState: isResumed ? sess : null,
+    onExit: () => { S.clearSession(); go("path", { day }); },
     onWrong: (q) => S.grade(q.id, 1, { fromQuiz: true }),
     onFinish: (results, agg) => {
+      S.clearSession();
       S.markStage(day, "s1", true);
       S.path().stats.bossQuizzes = (S.path().stats.bossQuizzes || 0) + 1;
       S.savePath();
@@ -330,7 +347,7 @@ function bossQuiz(root, go, { day }) {
 }
 
 /* ------------------------------------------ STAGE 2 · cumulative rotation */
-function cumulativeQuiz(root, go, { day }) {
+function cumulativeQuiz(root, go, { day, resume = false }) {
   const pool = S.cumulativePool(day);
   if (!pool.length) {
     root.append(el("div", { class: "empty" },
@@ -339,8 +356,10 @@ function cumulativeQuiz(root, go, { day }) {
       el("button", { class: "btn primary", onclick: () => go("path", { day }) }, "חזרה ליום")));
     return;
   }
+  const sess = S.getSession();
+  const isResumed = sess && sess.type === "cumulative" && sess.day === day;
   const picked = S.cumulativeSelection(day);
-  const qs = S.buildQuizQuestions(picked, { pool: S.pathCards() });
+  const qs = isResumed && sess.base ? sess.base : S.buildQuizQuestions(picked, { pool: S.pathCards() });
   const size = S.getState().settings.cumulativeSize || 30;
   const host = el("div", {});
   root.append(topBar(day, `🔁 מבחן מצטבר · יום ${day}`,
@@ -350,9 +369,12 @@ function cumulativeQuiz(root, go, { day }) {
     sub: `מכסת ${size} מילים · כל יום נבחרות אחרות`,
     questions: qs,
     mastery: true,
-    onExit: () => go("path", { day }),
+    sessionMeta: { type: "cumulative", day },
+    resumedState: isResumed ? sess : null,
+    onExit: () => { S.clearSession(); go("path", { day }); },
     onWrong: (q) => S.grade(q.id, 1, { fromQuiz: true }),
     onFinish: (results, agg) => {
+      S.clearSession();
       S.recordCumulative(day, results);
       S.markStage(day, "s2", true);
       S.completeDayIfReady(day);
@@ -371,7 +393,7 @@ function cumulativeQuiz(root, go, { day }) {
 }
 
 /* ------------------------------------------ STAGE 3 · daily real exam set */
-function examSet(root, go, { day }) {
+function examSet(root, go, { day, resume = false }) {
   const set = S.dailyExamSet(day);
   const picks = set.parts.flatMap((p) => p.picks);
   if (!picks.length) {
@@ -379,17 +401,29 @@ function examSet(root, go, { day }) {
       el("button", { class: "btn primary", onclick: () => go("path", { day }) }, "חזרה")));
     return;
   }
-  // ---- timer: SECONDS from the official per-type pacing (never 10s!) ----
+  const sess = S.getSession();
+  const isResumed = sess && sess.type === "exam" && sess.day === day;
   const totalSecs = set.secs;
-  let remaining = totalSecs;
-  let running = true;
-  let expired = false;
+  let remaining = isResumed && typeof sess.remaining === "number" ? sess.remaining : totalSecs;
+  let running = isResumed && typeof sess.running === "boolean" ? sess.running : true;
+  let expired = remaining <= 0;
   let timer = null;
-  const answers = {};
+  const answers = isResumed && sess.answers ? { ...sess.answers } : {};
   const host = el("div", {});
-  const timerEl = el("span", { class: "timer" }, fmtTime(totalSecs));
-  const pauseBtn = el("button", { class: "btn sm ghost" }, "⏸ השהה טיימר");
+  const timerEl = el("span", { class: "timer" }, fmtTime(remaining));
+  const pauseBtn = el("button", { class: "btn sm ghost" }, running ? "⏸ השהה טיימר" : "▶ המשך טיימר");
   const statusEl = el("span", { class: "pill brand" }, `📝 ${describe(totalSecs).he}`);
+
+  function persistExamSession() {
+    S.saveSession({
+      type: "exam",
+      day,
+      total: picks.length,
+      answers,
+      remaining,
+      running,
+    });
+  }
 
   root.append(topBar(day, `📝 תרגול שאלות אמיתיות · יום ${day}`,
     `${picks.length} שאלות · ${describe(totalSecs).mmss} דקות · תחקור בסיום`, go), host);
@@ -397,6 +431,7 @@ function examSet(root, go, { day }) {
   pauseBtn.addEventListener("click", () => {
     running = !running;
     pauseBtn.textContent = running ? "⏸ השהה טיימר" : "▶ המשך טיימר";
+    persistExamSession();
     if (running) drawTimer(); else clearInterval(timer);
   });
 
@@ -440,7 +475,7 @@ function examSet(root, go, { day }) {
       richNode(q.stem, { class: "stem" }),
       el("div", {}, q.options.map((opt, k) =>
         el("button", {
-          class: "opt", onclick: (e) => select(e, q, k),
+          class: `opt ${answers[q.n] === k ? "sel" : ""}`, onclick: (e) => select(e, q, k),
         }, el("span", { class: "n" }, String(k + 1)), el("span", { class: "o" }, opt)))),
       el("div", { class: "save-words" }));
     const unknown = S.unknownWords(q.stem, 4);
@@ -472,6 +507,7 @@ function examSet(root, go, { day }) {
     const par = e.currentTarget.parentElement;
     par.querySelectorAll(".opt").forEach((o) => o.classList.remove("sel"));
     e.currentTarget.classList.add("sel");
+    persistExamSession();
   }
 
   function drawTimer() {
@@ -497,6 +533,7 @@ function examSet(root, go, { day }) {
 
   function finish(auto = false) {
     clearInterval(timer); running = false;
+    S.clearSession();
     let correct = 0;
     for (const { q } of picks) if (answers[q.n] === q.ans) correct++;
     S.recordDailyExam(day, correct);

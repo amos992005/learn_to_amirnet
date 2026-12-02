@@ -157,6 +157,16 @@ S.on("cards", refreshBadges);
 S.on("exams", refreshBadges);
 S.on("reset", () => { renderRoute(); refreshBadges(); });
 
+// Flush pending writes immediately when switching tabs or closing the window
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    S.save(true);
+  }
+});
+window.addEventListener("pagehide", () => {
+  S.save(true);
+});
+
 // expose a few helpers for debugging in the console
 window.__amirnet = { go, reset: S.resetAll, state: S.getState, exportCode: S.exportCode, importCards: S.importCards, path: S.path };
 }

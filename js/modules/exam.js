@@ -11,7 +11,7 @@ import { sectionSeconds, describe } from "../timing.js";
 if (typeof window !== "undefined") window.__EXAMS__ = EXAMS;
 
 export function render(root, go, params = {}) {
-  if (params.view === "run") return runSection(root, go, params);
+  if (params.view === "run") return runSection(root, go, { ...params, resume: !!params.resume });
   if (params.view === "review") return reviewSection(root, go, params);
   renderHub(root, go);
 }
@@ -86,20 +86,36 @@ const sectionQ = (s) => [
 ];
 
 /* --------------------------------------------------------------- runner */
-function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
+function runSection(root, go, { examId, sectionNo, only, timed = 0, resume = false }) {
   const exam = EXAMS.find((e) => e.id === examId);
   const section = exam.sections.find((s) => s.no === sectionNo);
   const qs = sectionQ(section).filter((q) => !only || q.kind === only);
-  const answers = {};
-  const flags = new Set();
-  // `timed` is SECONDS. When the caller passes 0, use the official NITE pacing
-  // for exactly these questions — never a bare number of seconds for a full test.
+  const sess = S.getSession();
+  const isResumed = sess && sess.type === "official_exam" && sess.examId === examId && sess.sectionNo === sectionNo;
+  const answers = isResumed && sess.answers ? { ...sess.answers } : {};
+  const flags = new Set(isResumed && sess.flags ? sess.flags : []);
   const totalSecs = timed > 0 ? timed : sectionSeconds(section, only || null);
-  let deadline = Date.now() + totalSecs * 1000;
-  let tStart = Date.now();
+  let remainingSecs = isResumed && typeof sess.remainingSecs === "number" ? sess.remainingSecs : totalSecs;
+  let deadline = Date.now() + remainingSecs * 1000;
+  let tStart = isResumed && sess.tStart ? sess.tStart : Date.now();
   let tickTimer = null;
 
-  const timerEl = el("span", { class: "timer" }, fmtTime(totalSecs));
+  function persistExamRun() {
+    S.saveSession({
+      type: "official_exam",
+      examId,
+      sectionNo,
+      only,
+      timed,
+      total: qs.length,
+      answers,
+      flags: Array.from(flags),
+      remainingSecs,
+      tStart,
+    });
+  }
+
+  const timerEl = el("span", { class: "timer" }, fmtTime(remainingSecs));
 
   const qnav = el("div", { class: "qnav" });
   const qContainer = el("div", { class: "qlist" });
@@ -132,7 +148,7 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
       const item = el("div", { class: "qitem", id: `q-${q.n}` },
         el("div", { class: "spread", style: "margin-bottom:8px" },
           el("span", { class: "pill" }, `שאלה ${q.n}`),
-          el("button", { class: "icbtn", onclick: () => { flags.has(q.n) ? flags.delete(q.n) : flags.add(q.n); drawNav(); }, title: "סימון לחזרה" }, "🚩")),
+          el("button", { class: "icbtn", onclick: () => { flags.has(q.n) ? flags.delete(q.n) : flags.add(q.n); persistExamRun(); drawNav(); }, title: "סימון לחזרה" }, "🚩")),
         el("div", { class: "stem" }, q.stem),
         el("div", {}, q.options.map((opt, k) =>
           el("button", {
@@ -141,6 +157,7 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
               answers[q.n] = k;
               e.currentTarget.parentElement.querySelectorAll(".opt").forEach((o) => o.classList.remove("sel"));
               e.currentTarget.classList.add("sel");
+              persistExamRun();
               drawNav();
             },
           }, el("span", { class: "n" }, String(k + 1)), el("span", { class: "o" }, opt)))));
@@ -161,6 +178,7 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
   function updateTimer() {
     if (!totalSecs) return;
     const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    remainingSecs = left;
     timerEl.textContent = fmtTime(left);
     timerEl.className = "timer" + (left < 60 ? " danger" : left < 300 ? " warn" : "");
     if (left <= 0) { clearInterval(tickTimer); submit(true); }
@@ -185,6 +203,8 @@ function runSection(root, go, { examId, sectionNo, only, timed = 0 }) {
   }
 
   function finish() {
+    clearInterval(tickTimer);
+    S.clearSession();
     let correct = 0;
     for (const q of qs) if (answers[q.n] === q.ans) correct++;
     S.saveExamSection(examId, sectionNo, {
