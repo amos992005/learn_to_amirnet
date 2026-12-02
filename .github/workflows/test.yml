@@ -13,10 +13,11 @@ jobs:
       - name: Data integrity
         run: |
           node -e "
-          import('./data/vocab.js').then(async v => {
+          import('./data/connectors.js').then(async v => {
             const e = await import('./data/past_exams.js');
-            const words = [...v.CORE_WORDS, ...v.CONNECTORS];
-            console.assert(words.length >= 350, 'word bank too small: ' + words.length);
+            const { QUIZLET_WORDS } = await import('./data/quizlet-words.js');
+            const words = [...v.CONNECTORS, ...QUIZLET_WORDS];
+            console.assert(words.length >= 1200, 'word bank too small: ' + words.length);
             console.assert(v.CONNECTORS.length >= 100, 'connectors < 100');
             let qs = 0, bad = 0;
             for (const ex of e.EXAMS) for (const s of ex.sections) {
