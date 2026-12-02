@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import fs from "node:fs";
-import { JSDOM } from "/tmp/pwtest/node_modules/jsdom/lib/api.js";
+import { JSDOM } from "jsdom";
 import { pathToFileURL } from "node:url";
 
 const ROOT = pathToFileURL(process.cwd() + "/").href;

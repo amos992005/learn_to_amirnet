@@ -26,7 +26,6 @@ jobs:
           node --check sw.js
       - name: Verify artifact and dashboard
         run: |
-          sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test-predeploy-gate.mjs
           node scripts/test-predeploy-gate.mjs
       - name: Upload artifact for deployment
         uses: actions/upload-artifact@v4
