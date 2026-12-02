@@ -1,33 +1,52 @@
 /* =========================================================================
-   quiz.js — shared multiple-choice runner for every daily-path quiz
-   (chunk of 10 · end-of-day boss · cumulative rotation · daily exam set)
+   quiz.js — shared multiple-choice runner for daily-path quizzes
+   (chunk of 10 · end-of-day boss · cumulative rotation)
 
-   Every quiz is freshly shuffled (Fisher–Yates) — question order, option
-   order and distractors are rebuilt on each entry and each correction round.
+   Supports exact session persistence and resume across reloads / devices.
    ========================================================================= */
 import { el, pct, speak } from "./ui.js";
-import { shuffle } from "./store.js";
+import { shuffle, saveSession } from "./store.js";
 
 /**
  * @param {HTMLElement} root
  * @param {{
  *   title:string, sub:string, questions:Array, onExit:Function,
  *   onCorrect?:Function, onWrong?:Function, onFinish:Function,
- *   mastery?:boolean, intro?:string, ctaLabel?:string
+ *   mastery?:boolean, intro?:string, ctaLabel?:string,
+ *   sessionMeta?:object, resumedState?:object
  * }} cfg
  */
 export function quizRunner(root, cfg) {
-  const { title, sub, onExit, onCorrect, onWrong, onFinish, mastery = true } = cfg;
-  const base = cfg.questions.slice();          // immutable reference set
-  let round = 1;
-  let queue = cfg.questions.slice();           // questions in play this round
-  let i = 0;
-  const solved = new Set();                    // ids answered correctly (ever)
-  const wrongIds = new Set();                  // ids missed in the current round
+  const { title, sub, onExit, onCorrect, onWrong, onFinish, mastery = true, sessionMeta = null, resumedState = null } = cfg;
+
+  // Use frozen question list and state if resumed, else fresh clone
+  const base = resumedState?.base ? resumedState.base.slice() : cfg.questions.slice();
+  let round = resumedState?.round || 1;
+  let queue = resumedState?.queue ? resumedState.queue.slice() : base.slice();
+  let i = resumedState?.i || 0;
+  const solved = new Set(resumedState?.solved || []);
+  const wrongIds = new Set(resumedState?.wrongIds || []);
   let locked = false;
 
   const host = el("div", { class: "quiz-host" });
   root.append(host);
+
+  function persist() {
+    if (!sessionMeta) return;
+    saveSession({
+      ...sessionMeta,
+      title,
+      sub,
+      round,
+      i,
+      qIndex: i,
+      total: base.length,
+      base,
+      queue,
+      solved: Array.from(solved),
+      wrongIds: Array.from(wrongIds),
+    });
+  }
 
   function top() {
     return el("div", { class: "spread", style: "margin-bottom:12px" },
@@ -55,6 +74,7 @@ export function quizRunner(root, cfg) {
     const q = queue[i];
     if (!q) return endRound();
     locked = false;
+    persist();
 
     const opts = el("div", { class: "qopts" },
       q.options.map((text, k) => el("button", {
@@ -90,14 +110,27 @@ export function quizRunner(root, cfg) {
     locked = true;
     const ok = k === q.ans;
     btn.classList.add(ok ? "correct" : "wrong");
+
+    // Show "also:" if card has he_extra
+    if (q.he_extra) {
+      const extraNotice = el("div", { class: "tiny dim", style: "margin-top:6px" }, `also: ${q.he_extra}`);
+      btn.append(extraNotice);
+    }
+
     if (ok) {
       solved.add(q.id);
       onCorrect?.(q);
     } else {
       wrongIds.add(q.id);
-      host.querySelector(`.qopts [data-k="${q.ans}"]`)?.classList.add("correct");
+      const corrBtn = host.querySelector(`.qopts [data-k="${q.ans}"]`);
+      corrBtn?.classList.add("correct");
+      if (q.he_extra && corrBtn && !corrBtn.querySelector(".tiny.dim")) {
+        corrBtn.append(el("div", { class: "tiny dim", style: "margin-top:6px" }, `also: ${q.he_extra}`));
+      }
       onWrong?.(q);
     }
+
+    persist();
     window.__quizKeys = null;
     setTimeout(() => { i++; if (i >= queue.length) endRound(); else draw(); }, ok ? 430 : 1200);
   }
@@ -108,13 +141,15 @@ export function quizRunner(root, cfg) {
       const missed = queue.filter((q) => wrongIds.has(q.id));
       round++;
       wrongIds.clear();
-      // fresh question objects => fresh option order
+      // Fresh question objects => fresh option order for correction round
       queue = shuffle(missed).map((q) => ({ ...q, options: shuffle(q.options) }));
       for (const q of queue) {
         const he = q.he;
         q.ans = q.options.findIndex((o) => o === he);
       }
       i = 0;
+      persist();
+
       host.innerHTML = "";
       host.append(el("div", { class: "card", style: "text-align:center;max-width:640px;margin:0 auto" },
         el("div", { style: "font-size:40px;margin-bottom:6px" }, "🔁"),
@@ -124,10 +159,19 @@ export function quizRunner(root, cfg) {
         el("button", { class: "btn primary", onclick: draw }, "המשך לסבב התיקון")));
       return;
     }
+
     const list = base.map((q) => ({ id: q.id, correct: solved.has(q.id) }));
     onFinish(list, { correct: solved.size, total: base.length });
   }
 
+  // Initial draw and immediate persistence
   draw();
-  return { destroy() { window.__quizKeys = null; } };
+  return {
+    destroy() {
+      window.__quizKeys = null;
+    },
+    getState() {
+      return { base, queue, round, i, solved: Array.from(solved), wrongIds: Array.from(wrongIds) };
+    },
+  };
 }

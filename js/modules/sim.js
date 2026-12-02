@@ -15,7 +15,7 @@ const sectionQ = (s) => [
 ];
 
 export function render(root, go, params = {}) {
-  if (params.run) return runSim(root, go, params.run);
+  if (params.run) return runSim(root, go, params.run, !!params.resume);
   if (params.result) return showResult(root, go, params.result);
   picker(root, go);
 }
@@ -52,24 +52,42 @@ function examSecs(e) {
   return e.sections.reduce((a, s) => a + sectionSeconds(s), 0);
 }
 
-function runSim(root, go, { examId, secs }) {
+function runSim(root, go, { examId, secs }, resume = false) {
   const exam = EXAMS.find((e) => e.id === examId);
   const sections = exam.sections;
-  let si = 0;
-  const all = {}; // sectionNo -> {answers, correct, total, secs}
+  const sess = S.getSession();
+  const isResumed = sess && sess.type === "sim" && sess.examId === examId;
+  let si = isResumed && typeof sess.si === "number" ? sess.si : 0;
+  const all = isResumed && sess.all ? { ...sess.all } : {}; // sectionNo -> {answers, correct, total, secs}
   let tick = null;
+
+  function persistSimState(extra = {}) {
+    S.saveSession({
+      type: "sim",
+      examId,
+      secs,
+      si,
+      totalSections: sections.length,
+      all,
+      ...extra,
+    });
+  }
 
   function startSection() {
     if (si >= sections.length) return finish();
     const section = sections[si];
     const qs = sectionQ(section);
-    const answers = {};
-    const t0 = Date.now();
-    // secs === 0 means "untimed mode"; otherwise pace this section officially
+    const currSess = S.getSession();
+    const isSecResumed = currSess && currSess.type === "sim" && currSess.examId === examId && currSess.si === si && currSess.currAnswers;
+    const answers = isSecResumed ? { ...currSess.currAnswers } : {};
+    const t0 = isSecResumed && currSess.t0 ? currSess.t0 : Date.now();
     const secLen = secs ? (secs > 0 ? sectionSeconds(section) : 0) : 0;
-    const deadline = secLen ? Date.now() + secLen * 1000 : 0;
+    let secRemaining = isSecResumed && typeof currSess.secRemaining === "number" ? currSess.secRemaining : secLen;
+    const deadline = secRemaining ? Date.now() + secRemaining * 1000 : 0;
 
-    const timerEl = el("span", { class: "timer" }, secLen ? fmtTime(secLen) : "∞");
+    persistSimState({ currAnswers: answers, secRemaining, t0 });
+
+    const timerEl = el("span", { class: "timer" }, secLen ? fmtTime(secRemaining) : "∞");
     const qnav = el("div", { class: "qnav" });
     const list = el("div", { class: "qlist" });
     const passageCol = el("div", { class: "passage-col" });
@@ -110,10 +128,11 @@ function runSim(root, go, { examId, secs }) {
           el("span", { class: "pill", style: "font-size:10px" }, { sc: "השלמה", rs: "ניסוח", rc: "קריאה" }[q.kind])),
         richNode(q.stem, { class: "stem" }),
         el("div", {}, q.options.map((opt, k) =>
-          el("button", { class: "opt", onclick: (e) => {
+          el("button", { class: `opt ${answers[q.n] === k ? "sel" : ""}`, onclick: (e) => {
             answers[q.n] = k;
             e.currentTarget.parentElement.querySelectorAll(".opt").forEach((o) => o.classList.remove("sel"));
             e.currentTarget.classList.add("sel");
+            persistSimState({ currAnswers: answers, secRemaining, t0 });
             drawNav();
           } }, el("span", { class: "n" }, String(k + 1)), el("span", { class: "o" }, opt))))));
     }
@@ -143,6 +162,8 @@ function runSim(root, go, { examId, secs }) {
   }
 
   function finish() {
+    clearInterval(tick);
+    S.clearSession();
     const result = { examId, sections: all };
     go("sim", { result });
   }

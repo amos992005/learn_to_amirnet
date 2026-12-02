@@ -1,0 +1,664 @@
+{
+  "generatedAt": "static",
+  "categories": {
+    "a": "same meaning",
+    "b": "app version richer",
+    "c": "conflicting / needs review"
+  },
+  "counts": {
+    "a": 32,
+    "b": 55,
+    "c": 5
+  },
+  "entries": [
+    {
+      "id": "c001",
+      "en": "albeit",
+      "csvHe": "אם כי",
+      "appHe": "אף כי, למרות ש-",
+      "category": "a"
+    },
+    {
+      "id": "c003",
+      "en": "whereas",
+      "csvHe": "ואילו",
+      "appHe": "בעוד ש-, לעומת זאת",
+      "category": "a"
+    },
+    {
+      "id": "c029",
+      "en": "ultimately",
+      "csvHe": "בסופו של דבר",
+      "appHe": "בסופו של דבר, בסופו של כי",
+      "category": "b"
+    },
+    {
+      "id": "c039",
+      "en": "thus",
+      "csvHe": "לכן",
+      "appHe": "לפיכך, כך",
+      "category": "a"
+    },
+    {
+      "id": "c040",
+      "en": "hence",
+      "csvHe": "לכן",
+      "appHe": "מכאן ש-, לפיכך",
+      "category": "a"
+    },
+    {
+      "id": "c069",
+      "en": "likewise",
+      "csvHe": "כמו כן",
+      "appHe": "באופן דומה, אף כן",
+      "category": "a"
+    },
+    {
+      "id": "c074",
+      "en": "namely",
+      "csvHe": "כלומר",
+      "appHe": "כלומר, דהיינו",
+      "category": "b"
+    },
+    {
+      "id": "w0003",
+      "en": "accelerate",
+      "csvHe": "להאיץ",
+      "appHe": "להאיץ, להחיש",
+      "category": "b"
+    },
+    {
+      "id": "w0005",
+      "en": "accumulate",
+      "csvHe": "לצבור",
+      "appHe": "לצבור, להצטבר",
+      "category": "b"
+    },
+    {
+      "id": "w0006",
+      "en": "acknowledge",
+      "csvHe": "להכיר ב",
+      "appHe": "להכיר ב־, להודות ב־",
+      "category": "b"
+    },
+    {
+      "id": "w0007",
+      "en": "acquire",
+      "csvHe": "לרכוש",
+      "appHe": "לרכוש, להשיג",
+      "category": "b"
+    },
+    {
+      "id": "w0008",
+      "en": "adapt",
+      "csvHe": "להתאים",
+      "appHe": "להסתגל, להתאים",
+      "category": "b"
+    },
+    {
+      "id": "w0010",
+      "en": "advocate",
+      "csvHe": "דוגל",
+      "appHe": "לתמוך ב־, להמליץ על",
+      "category": "c",
+      "suggestion": "דוגל"
+    },
+    {
+      "id": "w0011",
+      "en": "allege",
+      "csvHe": "לטעון",
+      "appHe": "לטעון (באופן לא מוכח)",
+      "category": "b"
+    },
+    {
+      "id": "w0012",
+      "en": "alter",
+      "csvHe": "לשנות",
+      "appHe": "לשנות, לשנות צורה",
+      "category": "b"
+    },
+    {
+      "id": "w0013",
+      "en": "anticipate",
+      "csvHe": "לצפות מראש",
+      "appHe": "לצפות, לחזות מראש",
+      "category": "a"
+    },
+    {
+      "id": "w0015",
+      "en": "assess",
+      "csvHe": "להעריך",
+      "appHe": "להעריך, לבחון",
+      "category": "b"
+    },
+    {
+      "id": "w0019",
+      "en": "cease",
+      "csvHe": "להפסיק",
+      "appHe": "להפסיק, לחדול",
+      "category": "b"
+    },
+    {
+      "id": "w0023",
+      "en": "compel",
+      "csvHe": "לאלץ",
+      "appHe": "לאלץ, להכריח",
+      "category": "b"
+    },
+    {
+      "id": "w0024",
+      "en": "compensate",
+      "csvHe": "לפצות",
+      "appHe": "לפצות, לאזן",
+      "category": "b"
+    },
+    {
+      "id": "w0026",
+      "en": "comprise",
+      "csvHe": "לכלול",
+      "appHe": "לכלול, להוות",
+      "category": "b"
+    },
+    {
+      "id": "w0029",
+      "en": "confine",
+      "csvHe": "להגביל",
+      "appHe": "להגביל, לכלוא",
+      "category": "b"
+    },
+    {
+      "id": "w0030",
+      "en": "conform",
+      "csvHe": "להסתגל, לציית",
+      "appHe": "להתאים ל־, לנהוג לפי",
+      "category": "a"
+    },
+    {
+      "id": "w0033",
+      "en": "convey",
+      "csvHe": "להעביר",
+      "appHe": "להעביר (מסר), לשדר",
+      "category": "b"
+    },
+    {
+      "id": "w0039",
+      "en": "depict",
+      "csvHe": "לתאר",
+      "appHe": "לתאר, לצייר",
+      "category": "b"
+    },
+    {
+      "id": "w0041",
+      "en": "derive",
+      "csvHe": "לנבוע מ",
+      "appHe": "להסיק, לנבוע מ־",
+      "category": "b"
+    },
+    {
+      "id": "w0046",
+      "en": "discern",
+      "csvHe": "להבדיל",
+      "appHe": "להבחין, לזהות",
+      "category": "a"
+    },
+    {
+      "id": "w0050",
+      "en": "distinct",
+      "csvHe": "נבדל מ",
+      "appHe": "נבדל, ברור",
+      "category": "a"
+    },
+    {
+      "id": "w0054",
+      "en": "elaborate",
+      "csvHe": "לפרט",
+      "appHe": "לפרט, מפורט",
+      "category": "b"
+    },
+    {
+      "id": "w0055",
+      "en": "eliminate",
+      "csvHe": "לחסל",
+      "appHe": "לחסל, להסיר",
+      "category": "b"
+    },
+    {
+      "id": "w0056",
+      "en": "embrace",
+      "csvHe": "לחבק",
+      "appHe": "לאמץ, לחבק",
+      "category": "b"
+    },
+    {
+      "id": "w0060",
+      "en": "endure",
+      "csvHe": "לסבול",
+      "appHe": "לשאת, להחזיק מעמד",
+      "category": "a"
+    },
+    {
+      "id": "w0061",
+      "en": "enhance",
+      "csvHe": "להגביר",
+      "appHe": "לשפר, להעצים",
+      "category": "a"
+    },
+    {
+      "id": "w0064",
+      "en": "erode",
+      "csvHe": "לשחוק",
+      "appHe": "לשחוק, להישחק",
+      "category": "b"
+    },
+    {
+      "id": "w0068",
+      "en": "exceed",
+      "csvHe": "לחרוג",
+      "appHe": "לעלות על, לחרוג",
+      "category": "b"
+    },
+    {
+      "id": "w0070",
+      "en": "exhibit",
+      "csvHe": "להציג",
+      "appHe": "להציג, להפגין",
+      "category": "b"
+    },
+    {
+      "id": "w0072",
+      "en": "exploit",
+      "csvHe": "לנצל",
+      "appHe": "לנצל, להפעיל",
+      "category": "b"
+    },
+    {
+      "id": "w0074",
+      "en": "fluctuate",
+      "csvHe": "להתנדנד",
+      "appHe": "להשתנות, לתנוד",
+      "category": "a"
+    },
+    {
+      "id": "w0075",
+      "en": "foster",
+      "csvHe": "לטפח💄",
+      "appHe": "לטפח, לעודד",
+      "category": "b"
+    },
+    {
+      "id": "w0076",
+      "en": "hamper",
+      "csvHe": "למנוע",
+      "appHe": "להכשיל, להפריע",
+      "category": "a"
+    },
+    {
+      "id": "w0077",
+      "en": "hinder",
+      "csvHe": "אחורי",
+      "appHe": "לעכב, להפריע",
+      "category": "c",
+      "suggestion": "אחורי"
+    },
+    {
+      "id": "w0081",
+      "en": "illustrate",
+      "csvHe": "להדגים, לאייר",
+      "appHe": "להמחיש, להדגים",
+      "category": "a"
+    },
+    {
+      "id": "w0082",
+      "en": "impose",
+      "csvHe": "לאכוף",
+      "appHe": "לכפות, להטיל",
+      "category": "a"
+    },
+    {
+      "id": "w0083",
+      "en": "impair",
+      "csvHe": "לפגום",
+      "appHe": "לפגוע ב־, להחליש",
+      "category": "a"
+    },
+    {
+      "id": "w0086",
+      "en": "incline",
+      "csvHe": "שיפוע",
+      "appHe": "לנטות, להטות",
+      "category": "c",
+      "suggestion": "שיפוע"
+    },
+    {
+      "id": "w0087",
+      "en": "incorporate",
+      "csvHe": "לאגד",
+      "appHe": "לשלב, לכלול",
+      "category": "a"
+    },
+    {
+      "id": "w0089",
+      "en": "induce",
+      "csvHe": "להשפיע",
+      "appHe": "לשכנע, לגרום ל־",
+      "category": "a"
+    },
+    {
+      "id": "w0091",
+      "en": "inhibit",
+      "csvHe": "לדכא",
+      "appHe": "לעכב, למנוע",
+      "category": "a"
+    },
+    {
+      "id": "w0093",
+      "en": "integrate",
+      "csvHe": "למזג",
+      "appHe": "לשלב, למזג",
+      "category": "b"
+    },
+    {
+      "id": "w0094",
+      "en": "interpret",
+      "csvHe": "לפרש",
+      "appHe": "לפרש, לתרגם",
+      "category": "b"
+    },
+    {
+      "id": "w0097",
+      "en": "invoke",
+      "csvHe": "לעורר",
+      "appHe": "לעורר, להפעיל (חוק)",
+      "category": "b"
+    },
+    {
+      "id": "w0099",
+      "en": "maintain",
+      "csvHe": "לתחזק",
+      "appHe": "לתחזק, לטעון",
+      "category": "b"
+    },
+    {
+      "id": "w0101",
+      "en": "mitigate",
+      "csvHe": "להקל",
+      "appHe": "להקל על, לצמצם",
+      "category": "b"
+    },
+    {
+      "id": "w0104",
+      "en": "neglect",
+      "csvHe": "הזנחה",
+      "appHe": "להזניח, הזנחה",
+      "category": "b"
+    },
+    {
+      "id": "w0105",
+      "en": "obtain",
+      "csvHe": "להשיג",
+      "appHe": "להשיג, לקבל",
+      "category": "b"
+    },
+    {
+      "id": "w0111",
+      "en": "perceive",
+      "csvHe": "להבחין",
+      "appHe": "לתפוס, להבין",
+      "category": "a"
+    },
+    {
+      "id": "w0114",
+      "en": "portray",
+      "csvHe": "לגלם",
+      "appHe": "לתאר, לגלם",
+      "category": "b"
+    },
+    {
+      "id": "w0115",
+      "en": "possess",
+      "csvHe": "להיות בעלים של",
+      "appHe": "להחזיק, להיות בעל",
+      "category": "a"
+    },
+    {
+      "id": "w0116",
+      "en": "postpone",
+      "csvHe": "לדחות",
+      "appHe": "לדחות (מועד)",
+      "category": "b"
+    },
+    {
+      "id": "w0117",
+      "en": "precede",
+      "csvHe": "להקדים",
+      "appHe": "להקדים, לבוא לפני",
+      "category": "b"
+    },
+    {
+      "id": "w0121",
+      "en": "prevail",
+      "csvHe": "לגבור💪",
+      "appHe": "לגבור, לשרור",
+      "category": "b"
+    },
+    {
+      "id": "w0126",
+      "en": "prompt",
+      "csvHe": "מיידי",
+      "appHe": "לגרום ל־, לעורר",
+      "category": "c",
+      "suggestion": "מיידי"
+    },
+    {
+      "id": "w0128",
+      "en": "pursue",
+      "csvHe": "לרדוף",
+      "appHe": "להמשיך, לרדוף אחר",
+      "category": "b"
+    },
+    {
+      "id": "w0135",
+      "en": "retain",
+      "csvHe": "לשמור",
+      "appHe": "לשמור על, להחזיק",
+      "category": "b"
+    },
+    {
+      "id": "w0143",
+      "en": "suppress",
+      "csvHe": "לדכא",
+      "appHe": "לדכא, להדחיק",
+      "category": "b"
+    },
+    {
+      "id": "w0144",
+      "en": "sustain",
+      "csvHe": "לתמוך",
+      "appHe": "לתמוך, לשמר",
+      "category": "b"
+    },
+    {
+      "id": "w0147",
+      "en": "undergo",
+      "csvHe": "לחוות",
+      "appHe": "לעבור, לחוות",
+      "category": "b"
+    },
+    {
+      "id": "w0148",
+      "en": "undertake",
+      "csvHe": "לקחת על עצמו",
+      "appHe": "לקחת על עצמו, לבצע",
+      "category": "b"
+    },
+    {
+      "id": "w0153",
+      "en": "yield",
+      "csvHe": "להניב, להיכנע, לתת זכות קדימה",
+      "appHe": "להניב, לוותר",
+      "category": "a"
+    },
+    {
+      "id": "w0154",
+      "en": "abundant",
+      "csvHe": "שופע",
+      "appHe": "שופע, בשפע",
+      "category": "b"
+    },
+    {
+      "id": "w0157",
+      "en": "adequate",
+      "csvHe": "הולם",
+      "appHe": "מספק, הולם",
+      "category": "b"
+    },
+    {
+      "id": "w0158",
+      "en": "adverse",
+      "csvHe": "שלילי👎",
+      "appHe": "שלילי, מנוגד",
+      "category": "b"
+    },
+    {
+      "id": "w0163",
+      "en": "articulate",
+      "csvHe": "רהוט",
+      "appHe": "רהוט, בהיר בהבעה",
+      "category": "b"
+    },
+    {
+      "id": "w0166",
+      "en": "coherent",
+      "csvHe": "הגיוני, ברור",
+      "appHe": "קוהרנטי, בהיר",
+      "category": "a"
+    },
+    {
+      "id": "w0169",
+      "en": "deliberate",
+      "csvHe": "להרהר, לשקול אפשרויות, במכוון",
+      "appHe": "מכוון, מכוון",
+      "category": "a"
+    },
+    {
+      "id": "w0173",
+      "en": "elusive",
+      "csvHe": "חמקמק",
+      "appHe": "חמקני, מתחמק",
+      "category": "a"
+    },
+    {
+      "id": "w0179",
+      "en": "feasible",
+      "csvHe": "אפשרי",
+      "appHe": "בר-ביצוע",
+      "category": "a"
+    },
+    {
+      "id": "w0180",
+      "en": "fragile",
+      "csvHe": "שביר",
+      "appHe": "שברירי",
+      "category": "a"
+    },
+    {
+      "id": "w0181",
+      "en": "fundamental",
+      "csvHe": "בסיסי",
+      "appHe": "יסודי, עקרוני",
+      "category": "a"
+    },
+    {
+      "id": "w0185",
+      "en": "inherent",
+      "csvHe": "טבוע",
+      "appHe": "מובנה, טבוע",
+      "category": "b"
+    },
+    {
+      "id": "w0187",
+      "en": "intricate",
+      "csvHe": "מורכב",
+      "appHe": "מורכב, מסובך",
+      "category": "b"
+    },
+    {
+      "id": "w0192",
+      "en": "obsolete",
+      "csvHe": "יצא מכלל שימוש",
+      "appHe": "מיושן, לא בשימוש",
+      "category": "a"
+    },
+    {
+      "id": "w0200",
+      "en": "profound",
+      "csvHe": "עמוק",
+      "appHe": "עמוק, עמוקות",
+      "category": "b"
+    },
+    {
+      "id": "w0206",
+      "en": "scarce",
+      "csvHe": "נדיר",
+      "appHe": "נדיר, במחסור",
+      "category": "b"
+    },
+    {
+      "id": "w0208",
+      "en": "subtle",
+      "csvHe": "עדין, דק, מתוחכם",
+      "appHe": "עדין, דק",
+      "category": "a"
+    },
+    {
+      "id": "w0209",
+      "en": "substantial",
+      "csvHe": "בולט",
+      "appHe": "ניכר, ממשי",
+      "category": "c",
+      "suggestion": "בולט"
+    },
+    {
+      "id": "w0216",
+      "en": "vague",
+      "csvHe": "מעורפל🌫",
+      "appHe": "מעורפל",
+      "category": "a"
+    },
+    {
+      "id": "w0217",
+      "en": "viable",
+      "csvHe": "בר קיימא",
+      "appHe": "בר-קיימא, אפשרי",
+      "category": "a"
+    },
+    {
+      "id": "w0228",
+      "en": "deficiency",
+      "csvHe": "מחסור",
+      "appHe": "מחסור, חוסר",
+      "category": "b"
+    },
+    {
+      "id": "w0233",
+      "en": "endeavor",
+      "csvHe": "מאמץ",
+      "appHe": "מאמץ, מיזם",
+      "category": "b"
+    },
+    {
+      "id": "w0239",
+      "en": "insight",
+      "csvHe": "תובנה",
+      "appHe": "תובנה, הבנה",
+      "category": "b"
+    },
+    {
+      "id": "w0242",
+      "en": "prospect",
+      "csvHe": "סיכוי",
+      "appHe": "סיכוי, תחזית",
+      "category": "b"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
    ========================================================================= */
 import * as S from "../store.js";
 import { el, pct, fmtDate, toast } from "../ui.js";
+import { describe } from "../timing.js";
 import { celebrateInline } from "./path.js";
 
 export function render(root, go) {
@@ -43,11 +44,44 @@ export function render(root, go) {
           el("div", { class: "bar", style: "margin-top:7px;width:130px" },
             el("i", { style: `width:${pct(doneChunks, chunks.length)}%;background:linear-gradient(90deg,var(--brand),var(--accent))` })))),
     ),
-    el("div", { class: "row", style: "margin-top:18px" },
-      el("button", { class: "btn primary", onclick: () => go("path", { day }) },
-        meta.done ? "🎉 יום הושלם — חזרה" : doneChunks ? "▶ המשך את היום" : "▶ התחל את היום"),
-      el("button", { class: "btn", onclick: () => go("vocab") }, "📚 כל אוצר המילים"),
-      el("button", { class: "btn", onclick: () => go("exams") }, `📝 מבחני מאל"ו (${examAgg.sectionsDone}/${examAgg.sectionsTotal})`)),
+    (() => {
+      const activeSess = S.getSession();
+      const continueLabel = S.sessionLabel(activeSess);
+
+      const resumeAction = () => {
+        if (!activeSess) return go("path", { day });
+        if (activeSess.type === "chunk") {
+          go("path", { day: activeSess.day, view: "chunk", idx: activeSess.idx, resume: 1 });
+        } else if (activeSess.type === "boss") {
+          go("path", { day: activeSess.day, view: "boss", resume: 1 });
+        } else if (activeSess.type === "cumulative") {
+          go("path", { day: activeSess.day, view: "cumulative", resume: 1 });
+        } else if (activeSess.type === "exam") {
+          go("path", { day: activeSess.day, view: "exam", resume: 1 });
+        } else if (activeSess.type === "official_exam") {
+          go("exams", { view: "run", examId: activeSess.examId, sectionNo: activeSess.sectionNo, resume: 1 });
+        } else if (activeSess.type === "sim") {
+          go("sim", { run: { examId: activeSess.examId, secs: activeSess.secs }, resume: 1 });
+        } else if (activeSess.type === "replay") {
+          go("random", { resume: 1 });
+        } else {
+          go("path", { day });
+        }
+      };
+
+      return el("div", { class: "row", style: "margin-top:18px;flex-wrap:wrap;gap:10px" },
+        activeSess && continueLabel
+          ? el("button", {
+              class: "btn primary",
+              style: "background:linear-gradient(90deg,#0ea5e9,#6366f1);font-weight:700;box-shadow:0 0 14px rgba(14,165,233,0.35)",
+              onclick: resumeAction,
+            }, `▶ המשך: ${continueLabel}`)
+          : el("button", { class: "btn primary", onclick: () => go("path", { day }) },
+              meta.done ? "🎉 יום הושלם — חזרה" : doneChunks ? "▶ המשך את היום" : "▶ התחל את היום"),
+        el("button", { class: "btn brand", onclick: () => go("random") }, "🎲 בוחן אקראי (30 מילים)"),
+        el("button", { class: "btn", onclick: () => go("vocab") }, "📚 כל אוצר המילים"),
+        el("button", { class: "btn", onclick: () => go("exams") }, `📝 מבחני מאל"ו (${examAgg.sectionsDone}/${examAgg.sectionsTotal})`));
+    })(),
   );
 
   /* -------- today's three stages -------- */
@@ -65,7 +99,7 @@ export function render(root, go) {
     stageTile(2, "שלב 2 · מבחן מצטבר מתחלף",
       s2na ? "נפתח ביום 2 — אחרי יום ראשון שלם" : `${Math.min(pool.length, st.settings.cumulativeSize || 30)} מתוך ${pool.length} מילים מימים קודמים`,
       s2, s2na ? "לא רלוונטי היום" : "פתח", () => go("path", { day, view: "cumulative" }), s2na),
-    stageTile(3, "שלב 3 · שאלות אמיתיות", `${S.dailyExamSet(day).n} שאלות · ${S.dailyExamSet(day).minutes} דקות`, s3, "פתח", () => go("path", { day, view: "exam" })));
+    stageTile(3, "שלב 3 · שאלות אמיתיות", `${S.dailyExamSet(day).n} שאלות · ${describe(S.dailyExamSet(day).secs).mmss} דקות`, s3, "פתח", () => go("path", { day, view: "exam" })));
 
   /* -------- stat row -------- */
   const stats = el("div", { class: "grid g4", style: "margin-top:16px" },
@@ -100,8 +134,7 @@ export function render(root, go) {
         el("div", {},
           el("div", { class: "row", style: "gap:8px" },
             el("span", { class: "pill red" }, `🔴 ${due.hard}`),
-            el("span", { class: "pill yellow" }, `🟡 ${due.refresh}`),
-            el("span", { class: "pill green" }, `🟢 ${due.mastered}`)),
+            el("span", { class: "pill yellow" }, `🟡 ${due.refresh}`)),
           el("p", { class: "small dim", style: "margin:10px 0 0" },
             due.total ? `${due.total} כרטיסים ממתינים. שינון קצר של 6–8 דקות יסגור אותם.` : "הכל סגור להיום 🎉 חזרו מחר.")),
         el("button", { class: "btn primary", disabled: !due.total, onclick: () => go("study", { mode: "srs", deck: "due" }) },
@@ -126,7 +159,8 @@ export function render(root, go) {
   const planCard = el("div", { class: "card", style: "margin-top:16px" },
     el("div", { class: "spread", style: "margin-bottom:10px" },
       el("h2", { class: "sec", style: "margin:0" }, "🗓 ימי המסלול"),
-      el("span", { class: "small muted" }, `${S.pathCards().length} כרטיסים ÷ ${S.quota()} = ${S.maxPathDay()} ימים`)),
+      el("span", { class: "small muted" },
+        `${S.pathCards().length} כרטיסים · ${S.maxPathDay()} ימים · ימים 1–2: ${S.quota(1)} · מיום 3: ${S.quota(3)}`)),
     el("div", { class: "plan" },
       S.dayAssignment().slice(Math.max(0, day - 2), day + 2).map((d) => pathDayRow(d.day))));
 

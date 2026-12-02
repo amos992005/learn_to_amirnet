@@ -31,6 +31,8 @@ jobs:
             console.log('cards', words.length, 'questions', qs, 'invalid', bad);
             if (bad) process.exit(1);
           })"
+      - name: Vocabulary completeness (CSV vs app)
+        run: node scripts/verify-vocab.js > /tmp/vocab-report.json && node -e "const r=require('/tmp/vocab-report.json'); console.log('CSV', r.csv.uniqueTerms, 'app', r.app.uniqueTerms, 'missing', r.diff.missingInApp, 'duplicates', r.diff.appDuplicates)"
       - name: Install jsdom
         run: npm i jsdom@25 --no-save
       - name: Integration tests

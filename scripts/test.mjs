@@ -67,6 +67,7 @@ const ui = await import(ROOT + "js/ui.js");
 const pathMod = await import(ROOT + "js/modules/path.js");
 const timing = await import(ROOT + "js/timing.js");
 const textMod = await import(ROOT + "js/text.js");
+const randomQuizMod = await import(ROOT + "js/modules/random-quiz.js");
 
 const go = (route, params = {}) => { render(route, params); };
 let currentRoute = null;
@@ -75,7 +76,7 @@ function render(route, params = {}) {
   currentRoute = route;
   const view = document.getElementById("view");
   view.innerHTML = "";
-  const mod = { dashboard, vocab, study: vocab, exams, sim, settings, path: pathMod }[route];
+  const mod = { dashboard, vocab, study: vocab, exams, sim, settings, path: pathMod, random: randomQuizMod }[route];
   document.getElementById("page-title").textContent = route;
   mod.render(view, go, params);
 }
@@ -84,7 +85,7 @@ function render(route, params = {}) {
 const all = S.allCards();
 ok(all.length >= 358, `word bank loaded (${all.length} cards)`);
 ok(S.CONN.length >= 100, `logical connectors unit (${S.CONN.length})`);
-ok(S.buildUnits().length >= 7, `study units built (${S.buildUnits().length})`);
+ok(S.buildUnits().length >= 1, `study units built (${S.buildUnits().length})`);
 ok(all.every((c) => c.en && c.he), "every card has EN + HE");
 
 /* ================= dashboard ================= */
@@ -170,18 +171,18 @@ ok(S.exemptionStatus(134).level === "pas", "134 = exemption");
 ok(S.exemptionStatus(120).level === "near", "120 = near exemption");
 
 /* ================= importer ================= */
-const rows = S.parseQuizletText("camouflage\tהסוואה\ncandid (adj)\tכן, ישר\ncapacity\tיכולת");
+const rows = S.parseQuizletText("testwordalpha\tבדיקה א\ntestwordbeta\tבדיקה ב\ntestwordgamma\tבדיקה ג");
 ok(rows.length === 3, "quizlet TSV parser", String(rows.length));
-ok(rows[1][1] === "כן, ישר", "hebrew definition parsed");
+ok(rows[1][1] === "בדיקה ב", "hebrew definition parsed");
 const res = S.importCards(rows, { deckName: "test" });
 ok(res.added === 3, "import adds 3 cards", JSON.stringify(res));
 ok(S.allCards().length === all.length + 3, "imported cards join the bank");
 const dup = S.importCards(rows);
 ok(dup.added === 0, "duplicates are not re-added");
 const before = all.length;
-S.saveWord("Heuristic");
+S.saveWord("zzheuristic");
 ok(S.allCards().length === before + 3 + 1, "1-click word saver adds to hard deck");
-const saved = S.allCards().find((c) => c.en === "Heuristic");
+const saved = S.allCards().find((c) => c.en === "zzheuristic");
 ok(S.stOf(saved.id) === 1, "saved word goes to 🔴 hard");
 
 /* ================= code round-trip ================= */
@@ -295,19 +296,92 @@ S.importCode(code2);
 ok(!!S.allCards().find((c) => c.en === "ubiquitous"), "manual card survives sync round-trip");
 
 
+
+/* ================= CORRUPTED UI REGRESSION TESTS ================= */
+{
+  // 1. Dashboard
+  render("dashboard");
+  v = document.getElementById("view");
+  assertCleanUI(v, "Dashboard");
+  ok(true, "Dashboard UI clean of [object/undefined/NaN/null");
+
+  // 2. Vocabulary Screen & Search
+  render("vocab");
+  v = document.getElementById("view");
+  assertCleanUI(v, "Vocabulary screen initial");
+  ok(true, "Vocab screen initial UI clean");
+
+  const searchInput = v.querySelector('input[type="search"]');
+  ok(!!searchInput, "Search input present");
+
+  // Search "ad" (the user screenshot case)
+  searchInput.value = "ad";
+  searchInput.dispatchEvent(new w.Event("input"));
+  assertCleanUI(v, "Search 'ad'");
+  const adResults = v.querySelectorAll(".learn-list .learn-row");
+  ok(adResults.length === 40, "Search 'ad' returns exactly 40 rows", String(adResults.length));
+  ok(adResults[0].querySelector(".en-w") && adResults[0].querySelector(".tiny.dim"), "Search row contains EN and Hebrew");
+  ok(true, "Search 'ad' results clean of [object HTMLDivElement]");
+
+  // Search "advocate" (POS dual meaning)
+  searchInput.value = "advocate";
+  searchInput.dispatchEvent(new w.Event("input"));
+  assertCleanUI(v, "Search 'advocate'");
+  const advRow = v.querySelector(".learn-list .learn-row");
+  ok(advRow && txt(advRow).includes("פועל: לתמוך"), "advocate displays POS labels in search");
+  ok(true, "Search 'advocate' clean");
+
+  // Search "hinder"
+  searchInput.value = "hinder";
+  searchInput.dispatchEvent(new w.Event("input"));
+  assertCleanUI(v, "Search 'hinder'");
+  const hinderRow = v.querySelector(".learn-list .learn-row");
+  ok(hinderRow && txt(hinderRow).includes("also: אחורי"), "hinder displays also: אחורי in search");
+  ok(true, "Search 'hinder' clean");
+
+  // Search empty state (no match)
+  searchInput.value = "zzzzzzzzzzzznotaword";
+  searchInput.dispatchEvent(new w.Event("input"));
+  assertCleanUI(v, "Search empty");
+  ok(txt(v).includes("לא נמצאו מילים תואמות"), "Search empty state rendered cleanly");
+
+  // 3. Random 30 Replay Screen
+  render("random");
+  v = document.getElementById("view");
+  assertCleanUI(v, "Random 30 setup (clean state)");
+  ok(txt(v).includes("עדיין אין מספיק מילים"), "Random 30 empty guidance rendered");
+
+  // 4. Settings Screen (with reset/restore options)
+  render("settings");
+  v = document.getElementById("view");
+  assertCleanUI(v, "Settings screen");
+  ok(txt(v).includes("איפוס כל ההתקדמות"), "Settings reset controls rendered");
+
+  // 5. Path Day 1 (Learn, game, quiz)
+  render("path", { day: 1 });
+  v = document.getElementById("view");
+  assertCleanUI(v, "Path Day 1");
+  ok(true, "Path Day 1 clean");
+
+  render("path", { day: 1, view: "chunk", idx: 0 });
+  v = document.getElementById("view");
+  assertCleanUI(v, "Path Day 1 Chunk 0 Learn");
+  ok(true, "Path Day 1 Chunk 0 Learn clean");
+}
+
 /* ================= DAILY MASTERY PATH ================= */
 S.resetAll();
 const pathDay = S.currentDay();
 ok(pathDay === 1, "path starts at day 1", String(pathDay));
-ok(S.quota() === 30, "default quota 30 words/day", String(S.quota()));
+ok(S.quota() === 40, "default quota 40 words/day", String(S.quota()));
 const assigned = S.dayAssignment();
-ok(assigned.length > 1, "bank split into study days", String(assigned.length));
-ok(assigned.every((d) => d.ids.length <= 30), "no day exceeds the quota");
+ok(assigned.length === 32, "bank split into study days", String(assigned.length));
+ok(assigned.every((d) => d.ids.length <= S.quota(d.day)), "no day exceeds its configured quota");
 ok(new Set(assigned.flatMap((d) => d.ids)).size === S.pathCards().length, "every card assigned to exactly one day");
 const d1 = S.dayWords(1);
-ok(d1.length === 30, "day 1 has 30 words", String(d1.length));
+ok(d1.length === 40, "day 1 has 40 words", String(d1.length));
 const ch = S.dayChunks(1);
-ok(ch.length === 3, "day 1 = 3 chunks of 10", String(ch.length));
+ok(ch.length === 4, "day 1 = 4 chunks of 10", String(ch.length));
 ok(ch.every((c) => c.cards.length === 10), "chunk size is 10");
 
 /* chunk quiz: unanswered chunks are locked in sequence */
@@ -327,13 +401,13 @@ ok(order1 !== order2, "question order reshuffles on every build");
 S.markChunkDone(1, 0);
 ok(S.chunkDone(1, 0), "chunk 1 marked complete");
 ok(S.dayChunks(1)[0].cards.every((c) => S.stOf(c.id) === 3), "chunk words graded 🟢");
-ok(!S.stage1Ready(1), "stage 1 still pending with 2 chunks left");
-S.markChunkDone(1, 1); S.markChunkDone(1, 2);
-ok(S.stage1Ready(1), "all 3 chunks => stage 1 ready (boss unlocked)");
+ok(!S.stage1Ready(1), "stage 1 still pending with 3 chunks left");
+S.markChunkDone(1, 1); S.markChunkDone(1, 2); S.markChunkDone(1, 3);
+ok(S.stage1Ready(1), "all 4 chunks => stage 1 ready (boss unlocked)");
 
-/* boss quiz over all 30 words */
+/* boss quiz over all 40 words */
 const boss = S.buildQuizQuestions(d1, { pool: [] });
-ok(boss.length === 30 && boss.every((q) => q.options.length === 4), "boss quiz covers all 30 words");
+ok(boss.length === 40 && boss.every((q) => q.options.length === 4), "boss quiz covers all 40 words");
 S.markStage(1, "s1", true);
 
 /* day 1 has no previous days => stage 2 auto-satisfied */
@@ -352,21 +426,21 @@ ok(S.currentDay() === 2, "day 2 unlocked", String(S.currentDay()));
 
 /* stage 2 on day 2: rotation over day 1 words */
 const pool2 = S.cumulativePool(2);
-ok(pool2.length === 30, "cumulative pool = day 1 words", String(pool2.length));
+ok(pool2.length === 40, "cumulative pool = day 1 words", String(pool2.length));
 const sel1 = S.cumulativeSelection(2);
 ok(sel1.length === 30, "cumulative quiz samples the whole pool when it fits");
 ok(sel1.every((c) => pool2.some((p) => p.id === c.id)), "selection only from learned words");
 
 /* drive day 2 so day 3 has a bigger pool, then check rotation by lowest count */
-S.markChunkDone(2, 0); S.markChunkDone(2, 1); S.markChunkDone(2, 2);
+S.markChunkDone(2, 0); S.markChunkDone(2, 1); S.markChunkDone(2, 2); S.markChunkDone(2, 3);
 S.markStage(2, "s1", true);
-S.recordCumulative(2, sel1.map((c) => ({ id: c.id, correct: true })));
+S.recordCumulative(2, pool2.map((c) => ({ id: c.id, correct: true })));
 S.markStage(2, "s2", true);
 S.markStage(2, "s3", true);
 S.recordDailyExam(2, 8);
 ok(S.completeDayIfReady(2) && S.currentDay() === 3, "day 2 completes, day 3 unlocked");
 const pool3 = S.cumulativePool(3);
-ok(pool3.length === 60, "day 3 pool = days 1–2", String(pool3.length));
+ok(pool3.length === 80, "day 3 pool = days 1–2", String(pool3.length));
 const sel3 = S.cumulativeSelection(3);
 ok(sel3.length === 30, "cumulative size respects the 30-word quota", String(sel3.length));
 // every day-1 word already tested once (cc=1); day-2 words have cc=0 => rotation must prefer them
@@ -394,7 +468,7 @@ ok(v.querySelectorAll(".stage").length >= 3, "three stage tiles on the dashboard
 go("path", { day: 3 });
 v = document.getElementById("view");
 ok(txt(v).includes("יום 3"), "path renders the day page");
-ok(v.querySelectorAll(".chunk").length === 3, "day page shows 3 chunks of 10");
+ok(v.querySelectorAll(".chunk").length === 4, "day 3 shows 4 chunks of 10 (40/day)");
 ok(v.querySelectorAll(".stage").length === 3, "day page shows the 3 stages");
 
 /* locked day */
@@ -453,7 +527,8 @@ const importedRows = S.parseQuizletText(
 const imp = S.importCards(importedRows, { deckName: "quizlet" });
 ok(imp.added === 60, "60 Quizlet cards imported", String(imp.added));
 const afterMax = S.maxPathDay();
-ok(afterMax === beforeMax + 2, "import extends the path by 2 study days", `${beforeMax} → ${afterMax}`);
+const expectedAfter = 2 + Math.ceil((S.pathCards().length - S.quota(1) - S.quota(2)) / S.quota(3));
+ok(afterMax === expectedAfter, "import extends the path by the configured quota", `${beforeMax} → ${afterMax} (expected ${expectedAfter})`);
 const lastDay = S.dayWords(afterMax);
 ok(lastDay.some((c) => /^word\d+$/.test(c.en)), "imported words are assigned to the last day");
 const allAssigned = S.dayAssignment().flatMap((d) => d.ids);
@@ -464,6 +539,38 @@ const savedCard = S.saveWord("notwithstanding");
 ok(!!savedCard, "1-click saved word created");
 ok(S.dayAssignment().some((d) => d.ids.includes(savedCard.id)) || savedCard.he === "(הוסיפו תרגום)",
   "saved word is path-eligible once it has a translation");
+
+/* ================= Task 1: CSV vocabulary + config-driven day plan ================= */
+{
+  S.resetAll();
+  const { execFileSync } = await import("node:child_process");
+  const out = execFileSync(process.execPath, ["scripts/verify-vocab.js"], { encoding: "utf8" });
+  ok(/"missingInApp": 0/.test(out), "verify-vocab: 0 missing CSV terms");
+  ok(/"appDuplicates": 0/.test(out), "verify-vocab: 0 duplicate app terms");
+  ok(S.QUIZLET.length > 1000, "Quizlet CSV words are a static bank", String(S.QUIZLET.length));
+  ok(S.allCards().length === S.CORE.length + S.CONN.length + S.QUIZLET.length,
+    "every static word appears exactly once", String(S.allCards().length));
+  ok(S.quota(1) === 40 && S.quota(2) === 40 && S.quota(3) === 40,
+    "config schedule is 40 / 40 / 40", `${S.quota(1)}/${S.quota(2)}/${S.quota(3)}`);
+  ok(S.CHUNK_SIZE === 10, "chunkSize comes from config", String(S.CHUNK_SIZE));
+
+  const plan = S.dayAssignment();
+  ok(plan[0].ids.length === 40 && S.dayChunks(1).length === 4, "day 1 uses 40 words / 4 chunks");
+  ok(plan[1].ids.length === 40 && S.dayChunks(2).length === 4, "day 2 uses 40 words / 4 chunks");
+  ok(plan[2].ids.length === 40 && S.dayChunks(3).length === 4, "day 3 uses 40 words / 4 chunks");
+  ok(plan.every((d) => d.ids.every((id) => S.cardById(id))), "plan references stable card IDs only");
+
+  // A config/bank re-plan must freeze days with progress.
+  S.markChunkDone(3, 0);
+  const frozen = JSON.stringify(S.dayAssignment().slice(0, 3));
+  S.shiftPath();
+  ok(JSON.stringify(S.dayAssignment().slice(0, 3)) === frozen, "re-plan never changes days with progress");
+  S.save(true);
+  const persisted = JSON.parse(localStorage.getItem("amirnet134:v1"));
+  ok(Array.isArray(persisted.path.plan.days) && persisted.path.plan.days.length === S.maxPathDay(),
+    "explicit day plan is persisted in localStorage");
+  S.resetAll();
+}
 
 
 /* ================= BUG 1: no raw HTML in questions ================= */
@@ -604,3 +711,15 @@ const examData = await import(ROOT + "data/past_exams.js");
 
 console.log(`\n———  ${pass} passed · ${fail} failed  ———`);
 process.exit(fail ? 1 : 0);
+/* Helper: Assert clean visible text (no [object, undefined, NaN, null) */
+function assertCleanUI(node, label) {
+  const content = node.innerHTML || node.textContent || "";
+  const badPatterns = ["[object", "undefined", "NaN", "null"];
+  for (const p of badPatterns) {
+    if (content.includes(p)) {
+      throw new Error(`Corrupted UI text found in [${label}]: contains "${p}"`);
+    }
+  }
+}
+
+

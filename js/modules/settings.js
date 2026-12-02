@@ -1,3 +1,4 @@
+import { BUILD_STAMP } from "../config.js";
 /* =========================================================================
    Settings · backup · cross-device sync · plan
    ========================================================================= */
@@ -53,21 +54,8 @@ export function render(root, go) {
             class: "inp", type: "date", value: s.examDate,
             onchange: (e) => { S.updateSettings({ examDate: e.target.value }); toast("תאריך הבחינה עודכן", "ok"); },
           })),
-          field("מילים ליום במסלול (כפולה של 10)", el("select", {
-            class: "inp",
-            onchange: (e) => {
-              const q = +e.target.value;
-              modal({
-                title: `לחלק ${q} מילים ליום?`,
-                body: el("p", { class: "muted small" },
-                  `המאגר (${S.pathCards().length} כרטיסים) יחולק מחדש לימים של ${q} מילים. התקדמות שכבר נשמרה לפי כרטיס נשמרת, אבל בחירות המבחן המצטבר ייבנו מחדש.`),
-                actions: [{ label: "ביטול", class: "ghost" }, { label: "חלק מחדש", class: "primary", onClick: () => {
-                  S.updateSettings({ dailyQuota: q }); S.shiftPath();
-                  toast(`חלוקה חדשה: ${q} מילים ליום`, "ok"); go("settings");
-                } }],
-              });
-            },
-          }, [10, 20, 30, 40, 50, 60].map((n) => el("option", { value: n, selected: (s.dailyQuota || 30) === n }, `${n} מילים ליום`)))),
+          field("קצב המסלול (js/config.js)", el("div", { class: "inp", style: "line-height:1.7" },
+            `ימים 1–2: ${S.quota(1)} מילים · מיום 3: ${S.quota(3)} מילים · קבוצה: ${S.CHUNK_SIZE}`)),
           field("גודל המבחן המצטבר (20–50)", el("select", {
             class: "inp",
             onchange: (e) => { S.updateSettings({ cumulativeSize: +e.target.value }); toast("גודל המבחן המצטבר עודכן", "ok"); },
@@ -92,29 +80,56 @@ export function render(root, go) {
 
       /* ---- danger ---- */
       el("div", { class: "card" },
-        el("h2", { class: "sec" }, "🧹 ניהול נתונים"),
-        el("p", { class: "small dim", style: "margin:0 0 10px" }, "פעולות אלה בלתי הפיכות."),
-        el("div", { class: "row" },
-          el("button", { class: "btn sm", onclick: () => {
-            const n = Object.keys(st.imported).length;
+        el("h2", { class: "sec" }, "🧹 ניהול נתונים ואיפוס"),
+        el("p", { class: "small dim", style: "margin:0 0 10px" }, "איפוס ההתקדמות שומר עותק גיבוי מקומי בטוח לפני הביצוע."),
+        el("div", { class: "row", style: "gap:10px;flex-wrap:wrap" },
+          el("button", { class: "btn sm red", onclick: () => {
             modal({
-              title: "למחוק את הכרטיסים המיובאים?",
-              body: el("p", { class: "muted" }, `יימחקו ${n} כרטיסים שיובאו מ-Quizlet/ידנית. מילות הליבה נשארות.`),
-              actions: [{ label: "ביטול", class: "ghost" }, { label: "מחק", class: "red", onClick: () => {
-                S.getState().imported = {};
-                S.save(true); toast("הכרטיסים המיובאים נמחקו", "ok"); go("settings");
-              } }],
+              title: "איפוס כל ההתקדמות?",
+              body: el("div", {},
+                el("p", { class: "muted" }, "איפוס זה יחזיר את האפליקציה ליום 1 נקי (ללא התקדמות, ללא מילים מסומנות וללא מבחנים)."),
+                el("p", { class: "small dim" }, "לפני האיפוס יישמר גיבוי מקומי אוטומטי, כך שתוכלו לשחזר בכל עת.")),
+              actions: [
+                { label: "ביטול", class: "ghost" },
+                { label: "המשך לאישור סופי", class: "red", onClick: () => {
+                  setTimeout(() => {
+                    modal({
+                      title: "אישור סופי: האם לאפס הכל?",
+                      body: el("p", { style: "color:var(--red);font-weight:600" }, "שימו לב: כל ההתקדמות מהמכשיר תאופס ליום 1. האם לבצע כעת?"),
+                      actions: [
+                        { label: "ביטול", class: "ghost" },
+                        { label: "כן, אפס עכשיו", class: "red", onClick: () => {
+                          S.safeResetAll();
+                          toast("האפליקציה אופסה ליום 1 (עותק גיבוי נשמר)", "ok");
+                          go("dashboard");
+                        } },
+                      ],
+                    });
+                  }, 120);
+                } },
+              ],
             });
-          } }, "מחק כרטיסים מיובאים"),
-          el("button", { class: "btn sm", onclick: () => {
-            modal({
-              title: "איפוס מלא",
-              body: el("p", { class: "muted" }, "כל ההתקדמות, הסטטיסטיקות והמילים המיובאות יימחקו מהמכשיר הזה. ודאו שהורדתם גיבוי קודם."),
-              actions: [{ label: "ביטול", class: "ghost" }, { label: "אפס הכל", class: "red", onClick: () => {
-                S.resetAll(); toast("אופס", "ok"); go("dashboard");
-              } }],
-            });
-          } }, "איפוס מלא")))),
+          } }, "⚠️ איפוס כל ההתקדמות (Fresh Start)"),
+          S.hasPreResetBackup()
+            ? el("button", { class: "btn sm ghost", onclick: () => {
+                modal({
+                  title: "שחזור גיבוי טרום-איפוס (Pre-Reset Backup)?",
+                  body: el("p", { class: "muted" }, "פעולה זו תשחזר את מצב הנתונים כפי שהיה לפני האיפוס האחרון."),
+                  actions: [
+                    { label: "ביטול", class: "ghost" },
+                    { label: "שחזר כעת", class: "brand", onClick: () => {
+                      const ok = S.restorePreResetBackup();
+                      if (ok) {
+                        toast("הגיבוי שוחזר בהצלחה", "ok");
+                        go("dashboard");
+                      } else {
+                        toast("לא נמצא גיבוי טרום-איפוס תקין", "warn");
+                      }
+                    } },
+                  ],
+                });
+              } }, "↺ שחזור גיבוי טרום-איפוס")
+            : null))),
   );
 
   /* ---- plan ---- */
@@ -136,11 +151,13 @@ export function render(root, go) {
 
   /* ---- about ---- */
   root.append(el("div", { class: "card", style: "margin-top:16px" },
-    el("h2", { class: "sec" }, "ℹ️ על הנתונים"),
+    el("div", { class: "spread" },
+      el("h2", { class: "sec", style: "margin:0" }, "ℹ️ על הנתונים"),
+      el("span", { class: "pill ghost tiny" }, `גרסה: ${BUILD_STAMP.commit} (${BUILD_STAMP.date})`)),
     el("ul", { class: "small muted", style: "margin:0;padding-inline-start:18px;line-height:1.9" },
-      el("li", {}, "358 כרטיסים מובנים: 250 מילות NITE + 108 מילות קישור אקדמיות."),
-      el("li", {}, `המסלול היומי מחלק את כל הכרטיסים לימים של ${S.quota()} מילים (${Math.ceil(S.pathCards().length / S.quota())} ימים). כל מילה מיובאת נכנסת אוטומטית למסלול.`),
-      el("li", {}, "סט Quizlet 505425269 (1,183 כרטיסים) — לייבוא בלחיצה אחת דרך „ייבוא מ-Quizlet”."),
+      el("li", {}, `אוצר מילים: ${S.CONN.length} מילות קישור אקדמיות + ${S.QUIZLET.length} מילות Quizlet = ${S.allCards().length} מילים ייחודיות במסלול הראשי.`),
+      el("li", {}, `המסלול היומי: ${S.quota(1)} מילים ליום (${S.maxPathDay()} ימים). סיום לימוד מילים חדשות ביום ${S.maxPathDay()}.`),
+      el("li", {}, "סט Quizlet 505425269 (1,183 שורות, 1,175 מילים ייחודיות) מוזג לתוך המאגר; כפילויות וסתירות תורגמו מדווחות."),
       el("li", {}, "285 שאלות אמיתיות מ-4 נוסחי בחינות אמי\"ר רשמיות של מאל\"ו, עם תחקור בעברית."),
       el("li", {}, "השאלות הן מתוך נוסחי בחינות לדוגמה של המרכז הארצי לבחינות ולהערכה (מאל\"ו), בעל זכויות היוצרים. השימוש נעשה באחריות המשתמש בלבד."))));
 }

@@ -3,7 +3,7 @@
    Modes: triage (רמזור) · srs (כרטיסיות) · reflex (4s) · importer
    ========================================================================= */
 import * as S from "../store.js";
-import { el, toast, speak, speakButton, pct, modal } from "../ui.js";
+import { el, toast, speak, speakButton, pct, modal, appendChildren } from "../ui.js";
 import { shuffle } from "../store.js";
 import { addWordModal } from "./addword.js";
 
@@ -15,8 +15,16 @@ export function render(root, go, params = {}) {
 /* ------------------------------------------------------------- picker */
 function renderPicker(root, go) {
   const counts = S.statusCounts();
-  const units = S.buildUnits();
   const due = S.dueCounts();
+  const allWords = S.allCards();
+  const days = S.dayAssignment();
+  const curDay = S.currentDay();
+
+  // Create word-to-day lookup map
+  const wordDayMap = new Map();
+  days.forEach((d) => {
+    d.ids.forEach((id) => wordDayMap.set(id, d.day));
+  });
 
   const head = el("div", { class: "spread", style: "margin-bottom:16px" },
     el("div", {},
@@ -26,17 +34,90 @@ function renderPicker(root, go) {
       el("button", { class: "btn sm", onclick: () => addWordModal() }, "➕ מילה ידנית"),
       el("button", { class: "btn", onclick: () => importerModal() }, "⬇ ייבוא מ-Quizlet")));
 
+  // Top Statistics Bar
+  const statsBar = el("div", { class: "card", style: "margin-bottom:18px;padding:14px 18px" },
+    el("div", { class: "spread", style: "flex-wrap:wrap;gap:12px" },
+      el("div", { class: "row", style: "gap:18px;flex-wrap:wrap" },
+        el("div", {}, el("span", { class: "tiny dim", style: "display:block" }, "סה״כ במסלול"), el("b", { style: "font-size:18px" }, "1,276 מילים")),
+        el("div", {}, el("span", { class: "tiny dim", style: "display:block" }, "מילות קישור VIP"), el("b", { style: "font-size:18px;color:var(--brand)" }, "108")),
+        el("div", {}, el("span", { class: "tiny dim", style: "display:block" }, "סט Quizlet מקורי"), el("b", { style: "font-size:18px;color:var(--green)" }, "1,175")),
+      ),
+      el("div", { class: "row", style: "gap:10px" },
+        el("span", { class: "pill green" }, `🟢 ${counts.mastered} נשלטות`),
+        el("span", { class: "pill yellow" }, `🟡 ${counts.refresh} לריענון`),
+        el("span", { class: "pill red" }, `🔴 ${counts.hard} קשות`),
+      )));
+
   const quick = el("div", { class: "grid g3", style: "margin-bottom:18px" },
     quickCard("🎯", "המשך את המסלול היומי", (() => { const d = S.currentDay(); return `יום ${d} · ${S.dayWords(d).length} מילים · ${S.dayChunks(d).length} קבוצות`; })(), () => go("path", { day: S.currentDay() }), "primary"),
     quickCard("⚡", "סינון בזק · רמזור", `${counts.unseen} מילים חדשות`, () => go("study", { mode: "triage", deck: "all" }), ""),
     quickCard("🔁", "חזרות היום", `${due.total} כרטיסים ממתינים`, () => go("study", { mode: "srs", deck: "due" }), due.total ? "" : "disabled"),
     quickCard("🔥", "טריוויה 4 שניות", `${counts.hard} מילים קשות`, () => go("study", { mode: "reflex", deck: "hard" }), counts.hard ? "" : "disabled"));
 
+  // Search Box Section
+  let searchQuery = "";
+  const searchInput = el("input", {
+    type: "search",
+    class: "inp",
+    placeholder: "🔍 חיפוש מילה באנגלית, בעברית, יום מתוכנן או מקור...",
+    style: "width:100%;padding:10px 14px;font-size:15px;margin-bottom:10px",
+  });
+  const searchResultsDiv = el("div", { class: "learn-list", style: "margin-bottom:24px" });
+
+  function renderSearchResults() {
+    searchResultsDiv.innerHTML = "";
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) {
+      searchResultsDiv.style.display = "none";
+      return;
+    }
+    searchResultsDiv.style.display = "block";
+    const matches = allWords.filter((w) => {
+      const enMatch = (w.en || "").toLowerCase().includes(q);
+      const heMatch = (w.he || "").includes(q);
+      const extraMatch = (w.he_extra || "").includes(q);
+      return enMatch || heMatch || extraMatch;
+    }).slice(0, 50);
+
+    if (!matches.length) {
+      searchResultsDiv.append(el("div", { class: "card muted small", style: "text-align:center" }, "לא נמצאו מילים תואמות"));
+      return;
+    }
+
+    searchResultsDiv.replaceChildren();
+    const countHeader = el("div", { class: "small dim", style: "margin-bottom:8px" }, `נמצאו ${matches.length} תוצאות:`);
+    searchResultsDiv.append(countHeader);
+
+    for (const c of matches) {
+      const assignedDay = wordDayMap.get(c.id);
+      const poolLabel = c.deck === "connectors" ? "מילת קישור VIP" : (c.deck === "quizlet" ? "סט Quizlet" : "מיובא/ידני");
+      const poolBadgeClass = c.deck === "connectors" ? "pill brand" : "pill green";
+      
+      const row = el("div", { class: "learn-row", style: "align-items:center" },
+        el("div", { class: "grow" },
+          el("div", { class: "en-w" }, c.en),
+          el("div", { class: "tiny dim" }, c.learn_display || (c.he + (c.he_extra ? ` (also: ${c.he_extra})` : "")))),
+        el("div", { class: "row", style: "gap:8px" },
+          assignedDay ? el("span", { class: "pill ghost" }, `יום ${assignedDay}`) : null,
+          el("span", { class: poolBadgeClass }, poolLabel),
+          el("button", { class: "speak", "aria-label": "הקראה", onclick: () => speak(c.en) }, "🔊")));
+      searchResultsDiv.append(row);
+    }
+  }
+
+  searchInput.addEventListener("input", (e) => {
+    searchQuery = e.target.value;
+    renderSearchResults();
+  });
+
+  const searchCard = el("div", { class: "card", style: "margin-bottom:20px" },
+    el("h2", { class: "sec", style: "margin:0 0 10px" }, "🔍 חיפוש מילים במאגר"),
+    searchInput,
+    searchResultsDiv);
+
   /* --- study days (daily mastery path) --- */
-  const days = S.dayAssignment();
-  const curDay = S.currentDay();
-  const dayGrid = el("div", { class: "chunk-grid", style: "margin-bottom:18px" },
-    days.slice(0, 40).map((d) => {
+  const dayGrid = el("div", { class: "chunk-grid", style: "margin-bottom:24px" },
+    days.map((d) => {
       const words = S.dayWords(d.day);
       const done = S.isDayComplete(d.day);
       const isCur = d.day === curDay;
@@ -60,30 +141,16 @@ function renderPicker(root, go) {
     specUnit("🟢", "מאומת — לסקירה", counts.mastered, () => go("study", { mode: "triage", deck: "mastered" }), ""),
     specUnit("➕", "הוספה ידנית / ייבוא", Object.keys(S.getState().imported).length, () => addWordModal(), ""));
 
-  const unitGrid = el("div", { class: "units" },
-    units.map((u) => {
-      const c = unitStatus(u.cards);
-      const p = pct(c.mastered + c.refresh, u.cards.length);
-      return el("button", { class: "unit", onclick: () => go("study", { mode: "triage", deck: u.id }) },
-        el("div", { class: "t" }, u.title),
-        el("div", { class: "c" }, u.sub),
-        el("div", { class: "p" },
-          el("div", { class: "bar" }, el("i", { style: `width:${p}%;background:linear-gradient(90deg,var(--green),var(--accent))` })),
-          el("div", { class: "row tiny dim", style: "margin-top:5px;gap:10px" },
-            el("span", {}, `🟢 ${c.mastered}`), el("span", {}, `🟡 ${c.refresh}`),
-            el("span", {}, `🔴 ${c.hard}`), el("span", {}, `⚪ ${c.unseen}`))),
-        el("div", { class: "dots" }, u.cards.slice(0, 24).map((card) => {
-          const st = S.stOf(card.id);
-          return el("i", { class: st === 3 ? "g" : st === 2 ? "y" : st === 1 ? "r" : "" });
-        })));
-    }));
-
-  root.append(head, quick,
-    el("h2", { class: "sec" }, `🎯 ימי לימוד — מסלול שליטה (${days.length})`), dayGrid,
-    special,
-    el("h2", { class: "sec" }, `📚 יחידות לימוד (${units.length})`), unitGrid);
+  root.append(
+    head,
+    statsBar,
+    quick,
+    searchCard,
+    el("h2", { class: "sec" }, `🎯 סט Quizlet ומילות קישור — מסלול יומי (${days.length} ימים · ${allWords.length} מילים)`),
+    dayGrid,
+    special
+  );
 }
-
 function quickCard(icon, title, sub, onClick, variant) {
   return el("button", {
     class: "card flat unit", style: "text-align:start", onclick: onClick,
