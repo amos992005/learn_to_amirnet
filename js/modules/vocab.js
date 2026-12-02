@@ -3,7 +3,7 @@
    Modes: triage (רמזור) · srs (כרטיסיות) · reflex (4s) · importer
    ========================================================================= */
 import * as S from "../store.js";
-import { el, toast, speak, speakButton, pct, modal } from "../ui.js";
+import { el, toast, speak, speakButton, pct, modal, appendChildren } from "../ui.js";
 import { shuffle } from "../store.js";
 import { addWordModal } from "./addword.js";
 
@@ -84,21 +84,25 @@ function renderPicker(root, go) {
       return;
     }
 
-    searchResultsDiv.append(
-      el("div", { class: "small dim", style: "margin-bottom:8px" }, `נמצאו ${matches.length} תוצאות:`),
-      matches.map((c) => {
-        const assignedDay = wordDayMap.get(c.id);
-        const poolLabel = c.deck === "connectors" ? "מילת קישור VIP" : (c.deck === "quizlet" ? "סט Quizlet" : "מיובא/ידני");
-        const poolBadgeClass = c.deck === "connectors" ? "pill brand" : "pill green";
-        return el("div", { class: "learn-row", style: "align-items:center" },
-          el("div", { class: "grow" },
-            el("div", { class: "en-w" }, c.en),
-            el("div", { class: "tiny dim" }, c.learn_display || (c.he + (c.he_extra ? ` (גם: ${c.he_extra})` : "")))),
-          el("div", { class: "row", style: "gap:8px" },
-            assignedDay ? el("span", { class: "pill ghost" }, `יום ${assignedDay}`) : null,
-            el("span", { class: poolBadgeClass }, poolLabel),
-            el("button", { class: "speak", "aria-label": "הקראה", onclick: () => speak(c.en) }, "🔊")));
-      }));
+    searchResultsDiv.replaceChildren();
+    const countHeader = el("div", { class: "small dim", style: "margin-bottom:8px" }, `נמצאו ${matches.length} תוצאות:`);
+    searchResultsDiv.append(countHeader);
+
+    for (const c of matches) {
+      const assignedDay = wordDayMap.get(c.id);
+      const poolLabel = c.deck === "connectors" ? "מילת קישור VIP" : (c.deck === "quizlet" ? "סט Quizlet" : "מיובא/ידני");
+      const poolBadgeClass = c.deck === "connectors" ? "pill brand" : "pill green";
+      
+      const row = el("div", { class: "learn-row", style: "align-items:center" },
+        el("div", { class: "grow" },
+          el("div", { class: "en-w" }, c.en),
+          el("div", { class: "tiny dim" }, c.learn_display || (c.he + (c.he_extra ? ` (also: ${c.he_extra})` : "")))),
+        el("div", { class: "row", style: "gap:8px" },
+          assignedDay ? el("span", { class: "pill ghost" }, `יום ${assignedDay}`) : null,
+          el("span", { class: poolBadgeClass }, poolLabel),
+          el("button", { class: "speak", "aria-label": "הקראה", onclick: () => speak(c.en) }, "🔊")));
+      searchResultsDiv.append(row);
+    }
   }
 
   searchInput.addEventListener("input", (e) => {

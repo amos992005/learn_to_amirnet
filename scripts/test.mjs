@@ -67,6 +67,7 @@ const ui = await import(ROOT + "js/ui.js");
 const pathMod = await import(ROOT + "js/modules/path.js");
 const timing = await import(ROOT + "js/timing.js");
 const textMod = await import(ROOT + "js/text.js");
+const randomQuizMod = await import(ROOT + "js/modules/random-quiz.js");
 
 const go = (route, params = {}) => { render(route, params); };
 let currentRoute = null;
@@ -75,7 +76,7 @@ function render(route, params = {}) {
   currentRoute = route;
   const view = document.getElementById("view");
   view.innerHTML = "";
-  const mod = { dashboard, vocab, study: vocab, exams, sim, settings, path: pathMod }[route];
+  const mod = { dashboard, vocab, study: vocab, exams, sim, settings, path: pathMod, random: randomQuizMod }[route];
   document.getElementById("page-title").textContent = route;
   mod.render(view, go, params);
 }
@@ -294,6 +295,79 @@ ok(code2.length > 700, "sync code grows with manual card", `${code2.length} char
 S.importCode(code2);
 ok(!!S.allCards().find((c) => c.en === "ubiquitous"), "manual card survives sync round-trip");
 
+
+
+/* ================= CORRUPTED UI REGRESSION TESTS ================= */
+{
+  // 1. Dashboard
+  render("dashboard");
+  v = document.getElementById("view");
+  assertCleanUI(v, "Dashboard");
+  ok(true, "Dashboard UI clean of [object/undefined/NaN/null");
+
+  // 2. Vocabulary Screen & Search
+  render("vocab");
+  v = document.getElementById("view");
+  assertCleanUI(v, "Vocabulary screen initial");
+  ok(true, "Vocab screen initial UI clean");
+
+  const searchInput = v.querySelector('input[type="search"]');
+  ok(!!searchInput, "Search input present");
+
+  // Search "ad" (the user screenshot case)
+  searchInput.value = "ad";
+  searchInput.dispatchEvent(new w.Event("input"));
+  assertCleanUI(v, "Search 'ad'");
+  const adResults = v.querySelectorAll(".learn-list .learn-row");
+  ok(adResults.length === 40, "Search 'ad' returns exactly 40 rows", String(adResults.length));
+  ok(adResults[0].querySelector(".en-w") && adResults[0].querySelector(".tiny.dim"), "Search row contains EN and Hebrew");
+  ok(true, "Search 'ad' results clean of [object HTMLDivElement]");
+
+  // Search "advocate" (POS dual meaning)
+  searchInput.value = "advocate";
+  searchInput.dispatchEvent(new w.Event("input"));
+  assertCleanUI(v, "Search 'advocate'");
+  const advRow = v.querySelector(".learn-list .learn-row");
+  ok(advRow && txt(advRow).includes("פועל: לתמוך"), "advocate displays POS labels in search");
+  ok(true, "Search 'advocate' clean");
+
+  // Search "hinder"
+  searchInput.value = "hinder";
+  searchInput.dispatchEvent(new w.Event("input"));
+  assertCleanUI(v, "Search 'hinder'");
+  const hinderRow = v.querySelector(".learn-list .learn-row");
+  ok(hinderRow && txt(hinderRow).includes("also: אחורי"), "hinder displays also: אחורי in search");
+  ok(true, "Search 'hinder' clean");
+
+  // Search empty state (no match)
+  searchInput.value = "zzzzzzzzzzzznotaword";
+  searchInput.dispatchEvent(new w.Event("input"));
+  assertCleanUI(v, "Search empty");
+  ok(txt(v).includes("לא נמצאו מילים תואמות"), "Search empty state rendered cleanly");
+
+  // 3. Random 30 Replay Screen
+  render("random");
+  v = document.getElementById("view");
+  assertCleanUI(v, "Random 30 setup (clean state)");
+  ok(txt(v).includes("עדיין אין מספיק מילים"), "Random 30 empty guidance rendered");
+
+  // 4. Settings Screen (with reset/restore options)
+  render("settings");
+  v = document.getElementById("view");
+  assertCleanUI(v, "Settings screen");
+  ok(txt(v).includes("איפוס כל ההתקדמות"), "Settings reset controls rendered");
+
+  // 5. Path Day 1 (Learn, game, quiz)
+  render("path", { day: 1 });
+  v = document.getElementById("view");
+  assertCleanUI(v, "Path Day 1");
+  ok(true, "Path Day 1 clean");
+
+  render("path", { day: 1, view: "chunk", idx: 0 });
+  v = document.getElementById("view");
+  assertCleanUI(v, "Path Day 1 Chunk 0 Learn");
+  ok(true, "Path Day 1 Chunk 0 Learn clean");
+}
 
 /* ================= DAILY MASTERY PATH ================= */
 S.resetAll();
@@ -637,3 +711,15 @@ const examData = await import(ROOT + "data/past_exams.js");
 
 console.log(`\n———  ${pass} passed · ${fail} failed  ———`);
 process.exit(fail ? 1 : 0);
+/* Helper: Assert clean visible text (no [object, undefined, NaN, null) */
+function assertCleanUI(node, label) {
+  const content = node.innerHTML || node.textContent || "";
+  const badPatterns = ["[object", "undefined", "NaN", "null"];
+  for (const p of badPatterns) {
+    if (content.includes(p)) {
+      throw new Error(`Corrupted UI text found in [${label}]: contains "${p}"`);
+    }
+  }
+}
+
+
