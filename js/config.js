@@ -1,3 +1,9 @@
+export const BUILD_STAMP = {
+  version: "v5-fresh-start",
+  date: "2026-12-02",
+  commit: "abca1e6",
+};
+
 /* =========================================================================
    config.js — plan-level configuration (single source of truth)
 

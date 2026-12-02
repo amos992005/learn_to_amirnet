@@ -1,3 +1,4 @@
+import { BUILD_STAMP } from "../config.js";
 /* =========================================================================
    Settings · backup · cross-device sync · plan
    ========================================================================= */
@@ -150,7 +151,9 @@ export function render(root, go) {
 
   /* ---- about ---- */
   root.append(el("div", { class: "card", style: "margin-top:16px" },
-    el("h2", { class: "sec" }, "ℹ️ על הנתונים"),
+    el("div", { class: "spread" },
+      el("h2", { class: "sec", style: "margin:0" }, "ℹ️ על הנתונים"),
+      el("span", { class: "pill ghost tiny" }, `גרסה: ${BUILD_STAMP.commit} (${BUILD_STAMP.date})`)),
     el("ul", { class: "small muted", style: "margin:0;padding-inline-start:18px;line-height:1.9" },
       el("li", {}, `אוצר מילים: ${S.CONN.length} מילות קישור אקדמיות + ${S.QUIZLET.length} מילות Quizlet = ${S.allCards().length} מילים ייחודיות במסלול הראשי.`),
       el("li", {}, `המסלול היומי: ${S.quota(1)} מילים ליום (${S.maxPathDay()} ימים). סיום לימוד מילים חדשות ביום ${S.maxPathDay()}.`),
