@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>איפוס מטמון ורענון · Amirnet 134</title>
+  <style>
+    body {
+      background: #0b1020;
+      color: #eaf0ff;
+      font-family: -apple-system, system-ui, sans-serif;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      box-sizing: border-box;
+      text-align: center;
+    }
+    .box {
+      background: #151f3d;
+      border: 1px solid #26325c;
+      border-radius: 18px;
+      padding: 28px 22px;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.5);
+    }
+    h1 { margin: 0 0 10px; font-size: 20px; }
+    p { color: #9aa8cc; font-size: 14px; line-height: 1.6; margin: 0 0 20px; }
+    .status { font-weight: bold; color: #22d3ee; margin-bottom: 20px; }
+    .btn {
+      background: linear-gradient(135deg, #5b8cff, #8b5cf6);
+      color: #fff;
+      border: 0;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>🧹 איפוס מטמון ושירותי רקע</h1>
+    <p>מנקה את זיכרון המטמון (Cache API) ומסיר Service Workers ישנים מבלי לגעת בהתקדמות ובנתונים שלכם (localStorage שמור לחלוטין).</p>
+    <div class="status" id="status">מנקה מטמון...</div>
+    <button class="btn" id="btn" onclick="doReset()">לחצו לרענון מיידי</button>
+  </div>
+
+  <script>
+    async function doReset() {
+      const statusEl = document.getElementById("status");
+      try {
+        statusEl.textContent = "מסיר Service Workers...";
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          for (const reg of registrations) {
+            await reg.unregister();
+          }
+        }
+
+        statusEl.textContent = "מרוקן זיכרון מטמון...";
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          for (const key of keys) {
+            await caches.delete(key);
+          }
+        }
+
+        statusEl.textContent = "האיפוס הושלם בהצלחה! מעביר לאפליקציה...";
+        setTimeout(() => {
+          // Redirect to app root with timestamp to break browser HTTP cache
+          location.replace("./?v=" + Date.now());
+        }, 600);
+      } catch (err) {
+        statusEl.textContent = "שגיאה: " + err.message;
+      }
+    }
+
+    // Auto-run on load
+    doReset();
+  </script>
+</body>
+</html>
