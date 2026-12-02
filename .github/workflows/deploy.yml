@@ -37,7 +37,12 @@ jobs:
       - name: Install Playwright Chromium
         run: |
           npm i playwright@1.48.2 --no-save
-          npx playwright install --with-deps chromium webkit
+          # Chromium is required. WebKit (iOS proxy) is best-effort: if its
+          # download or system deps are unavailable the job still runs the
+          # Chromium gate, and the gate prints a SKIP line for WebKit.
+          npx playwright install --with-deps chromium
+          npx playwright install --with-deps webkit || echo "::warning::WebKit install failed — WebKit assertions will be SKIPPED"
+
 
       - name: Browser regression gate
         run: node scripts/browser-gate.mjs
@@ -95,7 +100,12 @@ jobs:
       - name: Install Playwright Chromium
         run: |
           npm i playwright@1.48.2 --no-save
-          npx playwright install --with-deps chromium webkit
+          # Chromium is required. WebKit (iOS proxy) is best-effort: if its
+          # download or system deps are unavailable the job still runs the
+          # Chromium gate, and the gate prints a SKIP line for WebKit.
+          npx playwright install --with-deps chromium
+          npx playwright install --with-deps webkit || echo "::warning::WebKit install failed — WebKit assertions will be SKIPPED"
+
       - name: Smoke the live site
         env:
           EXPECTED_SHA: ${{ github.sha }}
