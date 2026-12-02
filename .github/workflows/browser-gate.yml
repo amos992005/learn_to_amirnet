@@ -1,0 +1,39 @@
+name: Browser gate (branch)
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Real Chromium on the built artifact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Inject build metadata
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          DATE_ONLY=$(date -u +"%Y-%m-%d")
+          node scripts/write-build-info.mjs "$SHORT_SHA" "$BUILD_DATE"
+          sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
+          sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
+      - name: Install Playwright Chromium
+        run: |
+          npm i playwright@1.48.2 --no-save
+          npx playwright install --with-deps chromium
+      - name: Browser regression gate
+        run: node scripts/browser-gate.mjs
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-gate-evidence
+          path: artifacts/browser-gate/

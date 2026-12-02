@@ -10,6 +10,7 @@ import * as exam from "./modules/exam.js";
 import * as sim from "./modules/sim.js";
 import * as settings from "./modules/settings.js";
 import * as randomQuiz from "./modules/random-quiz.js";
+import { BUILD_STAMP } from "./config.js";
 
 const ROUTES = {
   dashboard: { title: "לוח בקרה", icon: "🏠", mod: dashboard },
@@ -36,7 +37,9 @@ if (!main) {
 }
 
 function boot() {
-  initPWA();
+  // never let PWA plumbing abort the boot
+  try { Promise.resolve(initPWA()).catch(function (e) { console.warn("initPWA failed:", e); }); }
+  catch (e) { console.warn("initPWA threw:", e); }
 initTTS();
 
 /* ---------------------------------------------------------------- router */
@@ -163,7 +166,6 @@ Error: ${errMessage}`;
 
   container.append(panel);
 }
-}
 
 const SUBTITLES = {
   dashboard: "המסלול היומי שלך לפטור ב-134",
@@ -225,6 +227,9 @@ buildNav();
 renderRoute();
 refreshBadges();
 
+// tell the watchdog this boot is genuinely healthy
+if (typeof window.__amirnetAlive === "function") window.__amirnetAlive();
+
 window.addEventListener("hashchange", () => { renderRoute(); refreshBadges(); });
 S.on("cards", refreshBadges);
 S.on("exams", refreshBadges);
@@ -243,7 +248,6 @@ window.addEventListener("pagehide", () => {
 // expose a few helpers for debugging in the console
 window.__amirnet = { go, reset: S.resetAll, state: S.getState, exportCode: S.exportCode, importCards: S.importCards, path: S.path };
 }
-
 
 /* ------------------------------------------------------------- PWA & Auto-Update */
 async function initPWA() {
@@ -317,7 +321,8 @@ async function initPWA() {
       if (res.ok) {
         const info = await res.json();
         // If current commit is known and differs from remote
-        if (info && info.commit && BUILD_STAMP.commit && info.commit !== BUILD_STAMP.commit && BUILD_STAMP.commit !== "dev") {
+        if (info && info.commit && BUILD_STAMP && BUILD_STAMP.commit &&
+            info.commit !== BUILD_STAMP.commit && BUILD_STAMP.commit !== "dev") {
           handleUpdateReady();
         }
       }
