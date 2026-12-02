@@ -62,6 +62,8 @@ export function render(root, go) {
           go("exams", { view: "run", examId: activeSess.examId, sectionNo: activeSess.sectionNo, resume: 1 });
         } else if (activeSess.type === "sim") {
           go("sim", { run: { examId: activeSess.examId, secs: activeSess.secs }, resume: 1 });
+        } else if (activeSess.type === "replay") {
+          go("random", { resume: 1 });
         } else {
           go("path", { day });
         }
@@ -76,6 +78,7 @@ export function render(root, go) {
             }, `▶ המשך: ${continueLabel}`)
           : el("button", { class: "btn primary", onclick: () => go("path", { day }) },
               meta.done ? "🎉 יום הושלם — חזרה" : doneChunks ? "▶ המשך את היום" : "▶ התחל את היום"),
+        el("button", { class: "btn brand", onclick: () => go("random") }, "🎲 בוחן אקראי (30 מילים)"),
         el("button", { class: "btn", onclick: () => go("vocab") }, "📚 כל אוצר המילים"),
         el("button", { class: "btn", onclick: () => go("exams") }, `📝 מבחני מאל"ו (${examAgg.sectionsDone}/${examAgg.sectionsTotal})`));
     })(),

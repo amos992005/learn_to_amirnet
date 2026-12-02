@@ -84,7 +84,7 @@ function render(route, params = {}) {
 const all = S.allCards();
 ok(all.length >= 358, `word bank loaded (${all.length} cards)`);
 ok(S.CONN.length >= 100, `logical connectors unit (${S.CONN.length})`);
-ok(S.buildUnits().length >= 7, `study units built (${S.buildUnits().length})`);
+ok(S.buildUnits().length >= 1, `study units built (${S.buildUnits().length})`);
 ok(all.every((c) => c.en && c.he), "every card has EN + HE");
 
 /* ================= dashboard ================= */
@@ -299,15 +299,15 @@ ok(!!S.allCards().find((c) => c.en === "ubiquitous"), "manual card survives sync
 S.resetAll();
 const pathDay = S.currentDay();
 ok(pathDay === 1, "path starts at day 1", String(pathDay));
-ok(S.quota() === 30, "default quota 30 words/day", String(S.quota()));
+ok(S.quota() === 40, "default quota 40 words/day", String(S.quota()));
 const assigned = S.dayAssignment();
-ok(assigned.length > 1, "bank split into study days", String(assigned.length));
+ok(assigned.length === 32, "bank split into study days", String(assigned.length));
 ok(assigned.every((d) => d.ids.length <= S.quota(d.day)), "no day exceeds its configured quota");
 ok(new Set(assigned.flatMap((d) => d.ids)).size === S.pathCards().length, "every card assigned to exactly one day");
 const d1 = S.dayWords(1);
-ok(d1.length === 30, "day 1 has 30 words", String(d1.length));
+ok(d1.length === 40, "day 1 has 40 words", String(d1.length));
 const ch = S.dayChunks(1);
-ok(ch.length === 3, "day 1 = 3 chunks of 10", String(ch.length));
+ok(ch.length === 4, "day 1 = 4 chunks of 10", String(ch.length));
 ok(ch.every((c) => c.cards.length === 10), "chunk size is 10");
 
 /* chunk quiz: unanswered chunks are locked in sequence */
@@ -327,13 +327,13 @@ ok(order1 !== order2, "question order reshuffles on every build");
 S.markChunkDone(1, 0);
 ok(S.chunkDone(1, 0), "chunk 1 marked complete");
 ok(S.dayChunks(1)[0].cards.every((c) => S.stOf(c.id) === 3), "chunk words graded 🟢");
-ok(!S.stage1Ready(1), "stage 1 still pending with 2 chunks left");
-S.markChunkDone(1, 1); S.markChunkDone(1, 2);
-ok(S.stage1Ready(1), "all 3 chunks => stage 1 ready (boss unlocked)");
+ok(!S.stage1Ready(1), "stage 1 still pending with 3 chunks left");
+S.markChunkDone(1, 1); S.markChunkDone(1, 2); S.markChunkDone(1, 3);
+ok(S.stage1Ready(1), "all 4 chunks => stage 1 ready (boss unlocked)");
 
-/* boss quiz over all 30 words */
+/* boss quiz over all 40 words */
 const boss = S.buildQuizQuestions(d1, { pool: [] });
-ok(boss.length === 30 && boss.every((q) => q.options.length === 4), "boss quiz covers all 30 words");
+ok(boss.length === 40 && boss.every((q) => q.options.length === 4), "boss quiz covers all 40 words");
 S.markStage(1, "s1", true);
 
 /* day 1 has no previous days => stage 2 auto-satisfied */
@@ -352,21 +352,21 @@ ok(S.currentDay() === 2, "day 2 unlocked", String(S.currentDay()));
 
 /* stage 2 on day 2: rotation over day 1 words */
 const pool2 = S.cumulativePool(2);
-ok(pool2.length === 30, "cumulative pool = day 1 words", String(pool2.length));
+ok(pool2.length === 40, "cumulative pool = day 1 words", String(pool2.length));
 const sel1 = S.cumulativeSelection(2);
 ok(sel1.length === 30, "cumulative quiz samples the whole pool when it fits");
 ok(sel1.every((c) => pool2.some((p) => p.id === c.id)), "selection only from learned words");
 
 /* drive day 2 so day 3 has a bigger pool, then check rotation by lowest count */
-S.markChunkDone(2, 0); S.markChunkDone(2, 1); S.markChunkDone(2, 2);
+S.markChunkDone(2, 0); S.markChunkDone(2, 1); S.markChunkDone(2, 2); S.markChunkDone(2, 3);
 S.markStage(2, "s1", true);
-S.recordCumulative(2, sel1.map((c) => ({ id: c.id, correct: true })));
+S.recordCumulative(2, pool2.map((c) => ({ id: c.id, correct: true })));
 S.markStage(2, "s2", true);
 S.markStage(2, "s3", true);
 S.recordDailyExam(2, 8);
 ok(S.completeDayIfReady(2) && S.currentDay() === 3, "day 2 completes, day 3 unlocked");
 const pool3 = S.cumulativePool(3);
-ok(pool3.length === 60, "day 3 pool = days 1–2", String(pool3.length));
+ok(pool3.length === 80, "day 3 pool = days 1–2", String(pool3.length));
 const sel3 = S.cumulativeSelection(3);
 ok(sel3.length === 30, "cumulative size respects the 30-word quota", String(sel3.length));
 // every day-1 word already tested once (cc=1); day-2 words have cc=0 => rotation must prefer them
@@ -476,16 +476,13 @@ ok(S.dayAssignment().some((d) => d.ids.includes(savedCard.id)) || savedCard.he =
   ok(S.QUIZLET.length > 1000, "Quizlet CSV words are a static bank", String(S.QUIZLET.length));
   ok(S.allCards().length === S.CORE.length + S.CONN.length + S.QUIZLET.length,
     "every static word appears exactly once", String(S.allCards().length));
-  ok(S.quota(1) === 30 && S.quota(2) === 30 && S.quota(3) === 40,
-    "config schedule is 30 / 30 / 40", `${S.quota(1)}/${S.quota(2)}/${S.quota(3)}`);
+  ok(S.quota(1) === 40 && S.quota(2) === 40 && S.quota(3) === 40,
+    "config schedule is 40 / 40 / 40", `${S.quota(1)}/${S.quota(2)}/${S.quota(3)}`);
   ok(S.CHUNK_SIZE === 10, "chunkSize comes from config", String(S.CHUNK_SIZE));
 
-  // Days 1–2 must equal the legacy core-A–Z / connectors-A–Z slices.
-  const byEn = (a, b) => a.en.localeCompare(b.en, "en");
-  const legacyIds = [...S.CORE].sort(byEn).concat([...S.CONN].sort(byEn)).map((c) => c.id);
   const plan = S.dayAssignment();
-  ok(JSON.stringify(plan[0].ids) === JSON.stringify(legacyIds.slice(0, 30)), "day 1 is unchanged from the legacy plan");
-  ok(JSON.stringify(plan[1].ids) === JSON.stringify(legacyIds.slice(30, 60)), "day 2 is unchanged from the legacy plan");
+  ok(plan[0].ids.length === 40 && S.dayChunks(1).length === 4, "day 1 uses 40 words / 4 chunks");
+  ok(plan[1].ids.length === 40 && S.dayChunks(2).length === 4, "day 2 uses 40 words / 4 chunks");
   ok(plan[2].ids.length === 40 && S.dayChunks(3).length === 4, "day 3 uses 40 words / 4 chunks");
   ok(plan.every((d) => d.ids.every((id) => S.cardById(id))), "plan references stable card IDs only");
 

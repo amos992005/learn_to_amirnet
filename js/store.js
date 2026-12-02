@@ -2,7 +2,7 @@
    store.js — single source of truth (localStorage) + SRS engine
    Amirnet 134
    ========================================================================= */
-import { CORE_WORDS, CONNECTORS } from "../data/vocab.js";
+import { CONNECTORS } from "../data/connectors.js";
 import { QUIZLET_WORDS, CSV_ORDER } from "../data/quizlet-words.js";
 import { TRANSLATION_OVERRIDES } from "../data/translation-overrides.js";
 import { EXAMS } from "../data/past_exams.js";
@@ -15,7 +15,9 @@ export const BACKUP_KEY = "amirnet134:v1:backup-pre-migration";
 const DAY = 86400000;
 
 // Schema version 4 introduces deterministic card IDs and serializable sessions
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
+export const PRE_RESET_BACKUP_KEY = "amirnet134:v1:backup-pre-reset";
+export const FRESH_START_MARKER = "amirnet134:v1:fresh-start-v2";
 
 /* ---------------------------------------------------------------- utils */
 export const todayISO = (d = new Date()) =>
@@ -42,11 +44,11 @@ export const defaultState = () => ({
   version: SCHEMA_VERSION,
   createdAt: Date.now(),
   settings: {
-    examDate: new Date(Date.now() + 35 * DAY).toISOString().slice(0, 10),
+    examDate: CONFIG.examDate || "2027-01-15",
     planStart: todayISO(),
     dailyGoal: 60,
     reflexSeconds: 4,
-    dailyQuota: 30,
+    dailyQuota: 40,
     cumulativeSize: 30,
     sound: true,
     ttsRate: 0.95,
@@ -71,78 +73,48 @@ let state = load();
 export function migrateState(rawObj, rawString = null) {
   if (!rawObj || typeof rawObj !== "object") return defaultState();
 
-  // 1. Safety backup: before migrating, save copy to BACKUP_KEY if not already present
-  if (typeof localStorage !== "undefined") {
-    try {
-      if (!localStorage.getItem(BACKUP_KEY)) {
-        const payload = rawString || JSON.stringify(rawObj);
-        localStorage.setItem(BACKUP_KEY, payload);
+  // Fresh Start V2 Migration:
+  // If the device has not yet executed the Fresh Start reset:
+  const isFreshDone = typeof localStorage !== "undefined" && localStorage.getItem(FRESH_START_MARKER);
+  if (!isFreshDone) {
+    if (typeof localStorage !== "undefined") {
+      try {
+        // Save copy to PRE_RESET_BACKUP_KEY (never overwrite or delete)
+        if (!localStorage.getItem(PRE_RESET_BACKUP_KEY)) {
+          const payload = rawString || JSON.stringify(rawObj);
+          localStorage.setItem(PRE_RESET_BACKUP_KEY, payload);
+        }
+        localStorage.setItem(FRESH_START_MARKER, "1");
+      } catch (e) {
+        console.warn("Could not write fresh start backup", e);
       }
-    } catch (e) {
-      console.warn("Could not write migration backup", e);
     }
+
+    // Initialize clean state: keep only non-progress settings if present
+    const clean = defaultState();
+    if (rawObj.settings) {
+      const preserved = { ...rawObj.settings };
+      // Keep name, sound, ttsRate, etc. Ensure quota = 40, examDate
+      clean.settings = {
+        ...clean.settings,
+        name: preserved.name || "",
+        sound: preserved.sound !== undefined ? preserved.sound : true,
+        ttsRate: preserved.ttsRate || 0.95,
+        reflexSeconds: preserved.reflexSeconds || 4,
+        dailyQuota: 40,
+        examDate: preserved.examDate || CONFIG.examDate || "2027-01-15",
+      };
+    }
+    return clean;
   }
 
+  // If already fresh start, normal schema bump/passthrough
   const s = {
     ...defaultState(),
     ...rawObj,
     settings: { ...defaultState().settings, ...(rawObj.settings || {}) },
     stats: { ...defaultState().stats, ...(rawObj.stats || {}) },
   };
-
-  // Convert old random imported IDs to deterministic IDs
-  const oldToNew = new Map();
-  const newImported = {};
-  for (const [normKey, card] of Object.entries(s.imported || {})) {
-    const term = card.en || normKey;
-    const newId = stableWordId(term);
-    if (card.id && card.id !== newId) {
-      oldToNew.set(card.id, newId);
-    }
-    newImported[normKey] = { ...card, id: newId };
-  }
-  s.imported = newImported;
-
-  // Remap cards
-  const newCards = {};
-  for (const [oldId, cardState] of Object.entries(s.cards || {})) {
-    const targetId = oldToNew.get(oldId) || oldId;
-    newCards[targetId] = cardState;
-  }
-  s.cards = newCards;
-
-  // Remap path references
-  if (s.path) {
-    if (s.path.words) {
-      const newWords = {};
-      for (const [oldId, wordState] of Object.entries(s.path.words)) {
-        const targetId = oldToNew.get(oldId) || oldId;
-        newWords[targetId] = wordState;
-      }
-      s.path.words = newWords;
-    }
-    if (s.path.plan && Array.isArray(s.path.plan.days)) {
-      for (const d of s.path.plan.days) {
-        if (Array.isArray(d.ids)) {
-          d.ids = d.ids.map((id) => oldToNew.get(id) || id);
-        }
-      }
-    }
-    if (s.path.cumul) {
-      for (const [day, ids] of Object.entries(s.path.cumul)) {
-        if (Array.isArray(ids)) {
-          s.path.cumul[day] = ids.map((id) => oldToNew.get(id) || id);
-        }
-      }
-    }
-  }
-
-  // Session migration
-  if (s.lastSession && !s.session) {
-    s.session = s.lastSession;
-    delete s.lastSession;
-  }
-
   s.version = SCHEMA_VERSION;
   return s;
 }
@@ -181,6 +153,44 @@ export function save(immediate = false) {
 }
 
 export const getState = () => state;
+
+
+export function safeResetAll() {
+  if (typeof localStorage !== "undefined") {
+    try {
+      const current = localStorage.getItem(KEY);
+      if (current) {
+        localStorage.setItem("amirnet134:v1:backup-user-reset-" + Date.now(), current);
+      }
+    } catch (e) {
+      console.warn("Backup before reset failed", e);
+    }
+  }
+  state = defaultState();
+  save(true);
+  emit("reset");
+}
+
+export function restorePreResetBackup() {
+  if (typeof localStorage === "undefined") return false;
+  const raw = localStorage.getItem(PRE_RESET_BACKUP_KEY);
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw);
+    state = parsed;
+    save(true);
+    emit("reset");
+    return true;
+  } catch (e) {
+    console.error("Failed to restore pre-reset backup", e);
+    return false;
+  }
+}
+
+export function hasPreResetBackup() {
+  if (typeof localStorage === "undefined") return false;
+  return !!localStorage.getItem(PRE_RESET_BACKUP_KEY);
+}
 
 export function resetAll() {
   state = defaultState();
@@ -246,6 +256,9 @@ export function sessionLabel(s = state.session) {
   if (s.type === "sim") {
     return `סימולציה · פרק ${(s.sectionIndex ?? 0) + 1}/${s.totalSections || 3}`;
   }
+  if (s.type === "replay") {
+    return `בוחן אקראי · שאלה ${(s.qIndex ?? 0) + 1}/${s.total || 30}`;
+  }
   return "המשך תרגול פעיל";
 }
 
@@ -256,16 +269,16 @@ const applyOverride = (w) => {
   return o ? { ...w, he: o.he, ...(o.he_extra ? { he_extra: o.he_extra } : {}), ...(o.learn_display ? { learn_display: o.learn_display } : {}) } : w;
 };
 
-export const CORE = CORE_WORDS.map((w) => ({ ...applyOverride(w), deck: "core" }));
 export const CONN = CONNECTORS.map((w) => ({ ...applyOverride(w), deck: "connectors" }));
-export const QUIZLET = QUIZLET_WORDS.map((w) => ({ ...w, deck: "quizlet" }));
+export const QUIZLET = QUIZLET_WORDS.map((w) => ({ ...applyOverride(w), deck: "quizlet" }));
+export const CORE = []; // Legacy core removed per Fresh Start
 
 export function allCards() {
-  // Static banks first (core -> connectors -> Quizlet CSV), then user imports.
+  // Static banks: connectors (108) + Quizlet CSV (1,168 unique non-connectors) = 1,276.
   // De-duplicate by normalized English so every term exists exactly once.
   const seen = new Set();
   const base = [];
-  for (const c of [...CORE, ...CONN, ...QUIZLET]) {
+  for (const c of [...CONN, ...QUIZLET]) {
     const key = normEn(c.en);
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -296,44 +309,16 @@ export const statusCounts = () => {
 export const UNIT_SIZE = 40;
 
 export function buildUnits() {
-  const units = [];
-  const core = CORE;
-  for (let i = 0; i < core.length; i += UNIT_SIZE) {
-    const slice = core.slice(i, i + UNIT_SIZE);
-    units.push({
-      id: `u${i / UNIT_SIZE + 1}`,
-      title: `יחידה ${i / UNIT_SIZE + 1}`,
-      sub: `${slice.length} מילות NITE · ${slice[0].en} → ${slice[slice.length - 1].en}`,
-      cards: slice,
-      kind: "core",
-    });
-  }
-  units.push({
-    id: "conn", title: "מילות קישור VIP", sub: `${CONN.length} מילות קישור אקדמיות`,
-    cards: CONN, kind: "connectors",
-  });
-
-  // Optional bonus pool of legacy core words not in CSV
-  const bonus = bonusPoolCards();
-  if (bonus.length) {
-    units.push({
-      id: "bonus",
-      title: "חפיסת בונוס — מילות ליברה נוספות",
-      sub: `${bonus.length} מילים נוספות מחוץ למסלול הראשי`,
-      cards: bonus,
-      kind: "bonus",
-    });
-  }
-  return units;
-}
-
-export function bonusPoolCards() {
-  const byEn = (a, b) => a.en.localeCompare(b.en, "en");
-  const sortedCore = CORE.slice().sort(byEn);
-  const day1and2Ids = sortedCore.slice(0, 60).map((c) => c.id);
-  const day1and2Set = new Set(day1and2Ids);
-  const csvSet = new Set(CSV_ORDER);
-  return CORE.filter((c) => !csvSet.has(c.id) && !day1and2Set.has(c.id)).sort(byEn);
+  // Connectors unit (108)
+  return [
+    {
+      id: "conn",
+      title: "מילות קישור VIP",
+      sub: `${CONN.length} מילות קישור אקדמיות`,
+      cards: CONN,
+      kind: "connectors",
+    },
+  ];
 }
 
 export function deckCards(kind) {
@@ -651,23 +636,21 @@ export const CHUNK_SIZE = CONFIG.chunkSize;
  */
 export function pathCards() {
   const byEn = (a, b) => a.en.localeCompare(b.en, "en");
-  const sortedCore = CORE.slice().sort(byEn);
-  const day1and2Cards = sortedCore.slice(0, 60);
-  const day1and2Set = new Set(day1and2Cards.map((c) => c.id));
   const connSet = new Set(CONN.map((c) => c.id));
-
-  // CSV words not already in days 1-2 and not connectors
-  const csvPureIds = CSV_ORDER.filter((id) => !day1and2Set.has(id) && !connSet.has(id));
+  // 1,168 pure non-connector CSV terms in CSV order
+  const csvPureIds = CSV_ORDER.filter((id) => !connSet.has(id));
   const cardMap = new Map(allCards().map((c) => [c.id, c]));
 
-  const orderedCards = [...day1and2Cards];
+  // Connectors spread evenly across roughly the first 13 days:
+  // Days 1..4: 9 connectors/day (36), Days 5..13: 8 connectors/day (72). Total = 108 connectors.
+  const orderedCards = [];
   let csvIdx = 0, connIdx = 0;
 
-  for (let d = 3; d <= 15; d++) {
-    const connTake = (d <= 6) ? 9 : 8;
+  for (let d = 1; d <= 13; d++) {
+    const connTake = (d <= 4) ? 9 : 8;
     const conns = CONN.slice(connIdx, connIdx + connTake);
     connIdx += connTake;
-    const neededCsv = 40 - conns.length;
+    const neededCsv = (CONFIG.wordsPerDay?.default || 40) - conns.length;
     const csvPart = csvPureIds.slice(csvIdx, csvIdx + neededCsv).map((id) => cardMap.get(id)).filter(Boolean);
     csvIdx += neededCsv;
     orderedCards.push(...conns, ...csvPart);
@@ -678,17 +661,15 @@ export function pathCards() {
     if (card) orderedCards.push(card);
   }
 
-  // Bonus legacy core extras (if enabled via config)
-  if (CONFIG.includeLegacyExtras) {
-    const bonus = bonusPoolCards();
-    orderedCards.push(...bonus);
-  }
-
   // User-imported cards come after the main curriculum
   const extra = Object.values(state.imported || {}).filter((c) => c.he && !/^\(/.test(c.he)).sort(byEn);
   orderedCards.push(...extra);
 
   return orderedCards;
+}
+
+export function bonusPoolCards() {
+  return []; // Removed in Fresh Start
 }
 
 /**
@@ -720,8 +701,7 @@ export function quota(day = 1) {
  * A day is frozen once it can no longer be re-planned safely:
  * days 1–2 are always pinned (already studied), plus any day with progress.
  */
-function isDayFrozen(day) {
-  if (day <= 2) return true;
+export function isDayFrozen(day) {
   const p = path();
   const d = p.days[day];
   if (d && (d.done || d.s1 || d.s2 || d.s3 || d.at)) return true;
@@ -741,21 +721,6 @@ function buildDayPlan() {
   if (oldDays) {
     for (const d of oldDays) {
       if (isDayFrozen(d.day)) frozen.set(d.day, d.ids.slice());
-    }
-  } else {
-    const legacyIds = legacyPathCards().map((c) => c.id);
-    const lq = legacyQuota();
-    const legacyDays = [];
-    for (let i = 0; i < legacyIds.length; i += lq) {
-      legacyDays.push({ day: legacyDays.length + 1, ids: legacyIds.slice(i, i + lq) });
-    }
-    for (const d of legacyDays) {
-      if (d.day <= 2 || isDayFrozen(d.day)) frozen.set(d.day, d.ids.slice());
-    }
-    if (!frozen.has(1)) frozen.set(1, orderedIds.slice(0, quota(1)));
-    if (!frozen.has(2)) {
-      const q1 = quota(1), q2 = quota(2);
-      frozen.set(2, orderedIds.slice(q1, q1 + q2));
     }
   }
 
@@ -943,6 +908,52 @@ export function recordWordResult(id, correct) {
   w.last = correct ? "ok" : "miss";
   w.at = Date.now();
   savePath();
+}
+
+
+/**
+ * Returns all words the user has learned so far:
+ * Words from completed days + completed chunks (passed quiz) of current day.
+ */
+export function learnedWords() {
+  const p = path();
+  const learnedMap = new Map();
+
+  // Completed days
+  for (const d of completedDays()) {
+    for (const card of dayWords(d)) {
+      learnedMap.set(card.id, card);
+    }
+  }
+
+  // Completed chunks of current day (or any day)
+  for (const [key, done] of Object.entries(p.chunks || {})) {
+    if (!done) continue;
+    const [dayStr, idxStr] = key.split(":");
+    const day = parseInt(dayStr, 10);
+    const idx = parseInt(idxStr, 10);
+    const chunks = dayChunks(day);
+    if (chunks[idx]) {
+      for (const card of chunks[idx].cards) {
+        learnedMap.set(card.id, card);
+      }
+    }
+  }
+
+  return Array.from(learnedMap.values());
+}
+
+/**
+ * Log an attempt (for replays, random quizzes, etc.) without mutating path/main position.
+ */
+export function logAttempt(entry) {
+  state.attempts = state.attempts || [];
+  state.attempts.push({
+    id: uid(),
+    date: Date.now(),
+    ...entry,
+  });
+  save(true);
 }
 
 /* ------------------------------------------- stage 2: cumulative quiz */

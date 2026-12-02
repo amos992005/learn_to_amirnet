@@ -1,38 +1,33 @@
 /* =========================================================================
    config.js — plan-level configuration (single source of truth)
 
-   Changing these values re-plans FUTURE days only. Days 1–2 and any day with
-   progress are frozen by the plan engine in store.js and never change.
+   Fresh Start Plan:
+   - wordsPerDay = 40 from Day 1.
+   - chunk size = 10.
+   - examDate = 2027-01-15.
+   - Frozen only when a day is actually started.
    ========================================================================= */
 
 export const CONFIG = {
   // Stage-1 chunk size (words per learn/quiz group).
   chunkSize: 10,
 
-  // Words per day. Days 1–2 are pinned to 30 because they were already studied.
-  // From day 3 onward the daily quota is 40.
+  // Words per day: 40 words/day from day 1 (concludes on day 32 with 36 words).
   wordsPerDay: {
     default: 40,
-    byDay: { 1: 30, 2: 30 },
+    byDay: {},
   },
 
-  // Bonus pool: the 146 legacy core words not in the CSV and not in days 1–2.
-  // Default false: visible in Vocabulary, studiable manually, but excluded
-  // from daily path, cumulative pool, and final Mastery Sweep.
-  includeLegacyExtras: false,
+  // Exam target date
+  examDate: "2027-01-15",
 
-  // Placeholder — the learner fills this in (also editable in Settings).
-  // Empty means "keep the app's rolling 35-day default".
-  examDate: "",
-
-  // null = derive automatically from the generated day plan.
+  // null = derive automatically from the generated day plan (e.g. 32).
   newWordsEndDay: null,
 
-  // Full simulation days (used by the simulation planner).
-  // Default positions: around 15, 25, 33, 37, derived from the day plan.
-  simulationDays: [15, 25, 33, 37],
+  // Full simulation days (defaults: around plan days 15, 25, 30 and final close to exam).
+  simulationDays: [15, 25, 30, 32],
 
-  // Extra reinforcement days (used by later review planners).
+  // Extra reinforcement days
   reviewDays: [],
 };
 
@@ -43,20 +38,39 @@ export function wordsPerDayFor(day) {
 }
 
 /**
- * Derive simulation days, review days, and sweep days dynamically from the
- * final plan length (maxDay) and optional examDate.
+ * Calculate remaining calendar days from today until examDate (2027-01-15).
  */
-export function derivePlanMilestones(maxDay = 35) {
-  const total = Math.max(30, maxDay);
-  // Default target positions proportionally scaled around 15, 25, 33, 37:
-  const sim1 = Math.round(total * (15 / 37));
-  const sim2 = Math.round(total * (25 / 37));
-  const sim3 = Math.max(sim2 + 2, total - 4);
-  const sim4 = total;
+export function daysUntilExam(targetDateStr = CONFIG.examDate) {
+  if (!targetDateStr) return null;
+  const target = new Date(targetDateStr);
+  const now = new Date();
+  const diffTime = target.getTime() - now.getTime();
+  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * Derive milestones, buffer days, review days, sweep window, and simulations.
+ */
+export function derivePlanMilestones(newWordsEndDay = 32, targetDateStr = CONFIG.examDate) {
+  const calDays = daysUntilExam(targetDateStr);
+  // Default simulation days around 15, 25, 30, and final one near the end of curriculum / exam
+  const simDays = [15, 25, 30, Math.max(31, newWordsEndDay)];
+
+  // Review days between newWordsEndDay and exam:
+  const bufferDays = calDays !== null ? Math.max(0, calDays - newWordsEndDay) : 0;
+  const reviewDays = [newWordsEndDay + 1, newWordsEndDay + 2].filter((d) => !calDays || d <= calDays);
+  const sweepWindow = {
+    start: newWordsEndDay + 1,
+    end: calDays !== null ? calDays : newWordsEndDay + 3,
+  };
+
   return {
-    simulationDays: [sim1, sim2, sim3, sim4],
-    reviewDays: [Math.round(total * 0.5), Math.max(1, total - 2)],
-    finalSweepDays: [Math.max(1, total - 1), total],
+    calendarDaysRemaining: calDays,
+    newWordsEndDay,
+    bufferDays,
+    simulationDays: simDays,
+    reviewDays,
+    sweepWindow,
   };
 }
 

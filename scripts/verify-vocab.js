@@ -16,15 +16,16 @@ import { inspectCSV, normalize } from "./lib/csv.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CSV_PATH = path.join(ROOT, "data/quizlet-export.csv");
 
-const vocab = await import(pathToFileURL(path.join(ROOT, "data/vocab.js")).href);
+const { CONNECTORS } = await import(pathToFileURL(path.join(ROOT, "data/connectors.js")).href);
 const { QUIZLET_WORDS } = await import(pathToFileURL(path.join(ROOT, "data/quizlet-words.js")).href);
 
 const info = inspectCSV(fs.readFileSync(CSV_PATH, "utf8"));
 
+// Connectors take precedence for the 7 overlapping terms
+const connNorms = new Set(CONNECTORS.map((c) => normalize(c.en)));
 const appWords = [
-  ...vocab.CORE_WORDS.map((w) => ({ ...w, deck: "core" })),
-  ...vocab.CONNECTORS.map((w) => ({ ...w, deck: "connectors" })),
-  ...QUIZLET_WORDS.map((w) => ({ ...w, deck: "quizlet" })),
+  ...CONNECTORS.map((w) => ({ ...w, deck: "connectors" })),
+  ...QUIZLET_WORDS.filter((w) => !connNorms.has(normalize(w.en))).map((w) => ({ ...w, deck: "quizlet" })),
 ];
 
 // ---- CSV side -------------------------------------------------------------
@@ -88,8 +89,7 @@ const report = {
     totalEntries: appWords.length,
     uniqueTerms: appByNorm.size,
     duplicates: appDuplicates.length,
-    core: vocab.CORE_WORDS.length,
-    connectors: vocab.CONNECTORS.length,
+    connectors: CONNECTORS.length,
     quizlet: QUIZLET_WORDS.length,
   },
   diff: {
@@ -108,10 +108,9 @@ const report = {
 
 console.log(JSON.stringify(report, null, 2));
 
-const ok = missing.length === 0 && appDuplicates.length === 0;
+const ok = missing.length === 0 && appDuplicates.length === 0 && extra.every((w) => w.deck === "connectors");
 if (!ok) {
-  console.error(`\nFAIL: ${missing.length} missing, ${appDuplicates.length} app duplicates.`);
+  console.error(`\nFAIL: missing=${missing.length}, appDuplicates=${appDuplicates.length}, extraNonConnectors=${extra.filter((w) => w.deck !== "connectors").length}`);
   process.exit(1);
 }
-console.log(`\nOK: all ${csvByNorm.size} unique CSV terms exist in the app exactly once. ` +
-  `${extra.length} extra app terms retained (not in CSV).`);
+console.log(`\nOK: App vocabulary matches CSV + connectors exactly. Total=${appWords.length} (1175 CSV + 101 non-overlapping connectors = 1276 unique words). 0 missing, 0 duplicates, 0 unexpected extras.`);

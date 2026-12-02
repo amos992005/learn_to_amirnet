@@ -9,10 +9,12 @@ import * as vocab from "./modules/vocab.js";
 import * as exam from "./modules/exam.js";
 import * as sim from "./modules/sim.js";
 import * as settings from "./modules/settings.js";
+import * as randomQuiz from "./modules/random-quiz.js";
 
 const ROUTES = {
   dashboard: { title: "לוח בקרה", icon: "🏠", mod: dashboard },
   path: { title: "מסלול יומי", icon: "🎯", mod: path, navTo: "dashboard" },
+  random: { title: "בוחן אקראי", icon: "🎲", mod: randomQuiz, navTo: "dashboard" },
   vocab: { title: "אוצר מילים", icon: "📚", mod: vocab },
   study: { title: "תרגול", icon: "⚡", mod: vocab, navTo: "vocab" },
   exams: { title: "מבחני מאל\"ו", icon: "📝", mod: exam },
