@@ -49,17 +49,7 @@ jobs:
       - name: Report browser availability
         if: always()
         run: |
-          echo "--- ~/.cache/ms-playwright ---"
-          ls -1 ~/.cache/ms-playwright 2>/dev/null || echo "(none)"
           WK=$(ls -d ~/.cache/ms-playwright/webkit-* 2>/dev/null | head -1)
-          echo "webkit dir: ${WK:-MISSING}"
-          if [ -n "$WK" ]; then
-            ls "$WK" | head
-            MINI="$WK/minibrowser-wpe/bin/MiniBrowser"
-            [ -f "$MINI" ] || MINI="$WK/minibrowser-wpe/MiniBrowser"
-            echo "minibrowser: $MINI ($([ -f "$MINI" ] && echo present || echo absent))"
-            ldd "$MINI" 2>&1 | grep -i "not found" | head -5 || echo "no missing libs"
-          fi
           echo "::notice title=Browsers::webkit=$([ -n "$WK" ] && echo present || echo MISSING)"
 
       - name: Browser regression gate
