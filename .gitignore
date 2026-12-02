@@ -1,6 +1,4 @@
-# harvested / scratch data (regenerate with scripts/)
-raw/
-*.pyc
-__pycache__/
 node_modules/
+artifacts/
+*.log
 .DS_Store

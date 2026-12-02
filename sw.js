@@ -11,9 +11,9 @@
         cache-first only as an offline fallback.
    ========================================================================= */
 
-const BUILD_ID = "BUILD_ID_PLACEHOLDER";           // injected by the deploy workflow
+const BUILD_ID = "683267d";           // injected by the deploy workflow
 const CACHE_NAME = "amirnet134-" + BUILD_ID;
-const IS_DEV = BUILD_ID === "BUILD_ID_PLACEHOLDER";
+const IS_DEV = BUILD_ID === "683267d";
 
 // Files that MUST all be present for a coherent app. If one fails, install fails.
 const PRECACHE_ASSETS = [

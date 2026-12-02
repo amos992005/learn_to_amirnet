@@ -23,6 +23,7 @@ export const EXAM_DATE_BACKUP_KEY = "amirnet134:v1:backup-pre-examdate";
 // so anything it touches must already be initialized (temporal dead zone).
 export const LEGACY_EXAM_DATES = ["2027-01-06"];
 export const LOAD_FAILURE_BACKUP_KEY = "amirnet134:v1:backup-load-failure";
+let loadFailed = false;
 
 /* ---------------------------------------------------------------- utils */
 export const todayISO = (d = new Date()) =>
@@ -172,6 +173,7 @@ function load() {
       stats: { ...defaultState().stats, ...(fixed.stats || {}) },
     };
   } catch (e) {
+    loadFailed = true;   // never write over the learner's real data from this boot
     console.error("state load failed — keeping the raw payload recoverable", e);
     // Do NOT silently start fresh on top of real data. Keep the raw string so the
     // watchdog / rescue export can hand it back, and return defaults for this run.
@@ -189,6 +191,9 @@ let saveTimer = null;
 export function save(immediate = false) {
   const write = () => {
     if (typeof localStorage === "undefined") return;
+    // A boot that could not parse the stored state must never persist its
+    // in-memory defaults over the real payload (would silently erase progress).
+    if (loadFailed) { console.warn("save skipped: this boot failed to load state"); return; }
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn(e); }
   };
   if (immediate) { clearTimeout(saveTimer); write(); return; }

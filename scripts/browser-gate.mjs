@@ -5,6 +5,13 @@
    incident: it boots the actual built artifact in Chromium and asserts the
    app really painted something, with console/pageerror capture.
 
+   Proven to discriminate: run against the broken build (origin/main @ 9e6f17a)
+   it fails with "pageerror: Unexpected token '}'", nav 0, viewLen 0.
+   Run against this branch it is 50/50.
+
+   Env: CHROME_PATH / CHROME_ARGS let a sandbox reuse a local Chromium;
+   CI leaves them unset and uses the Playwright-managed one.
+
    Profiles
      P1 fresh            no storage, no SW
      P2 upgrade path     old localStorage (v3 + fresh-start marker) then new build
@@ -30,6 +37,8 @@ const TYPES = {
 /* ----------------------------------------------------------- static server */
 function serve(dir, port) {
   const server = createServer(async (req, res) => {
+    req.on("error", () => {});
+    res.on("error", () => {});
     try {
       const clean = decodeURIComponent(req.url.split("?")[0]);
       let file = join(dir, normalize(clean).replace(/^(\.\.[/\\])+/, ""));
@@ -42,9 +51,11 @@ function serve(dir, port) {
       });
       res.end(body);
     } catch {
-      res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+      if (!res.headersSent) res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+      else res.end();
     }
   });
+  server.on("clientError", (err, socket) => { try { socket.destroy(); } catch {} });
   return new Promise((r) => server.listen(port, "127.0.0.1", () => r(server)));
 }
 
@@ -98,7 +109,12 @@ async function shot(page, name) {
 /* ------------------------------------------------------------------- main */
 const server = await serve(ROOT, PORT);
 const base = `http://127.0.0.1:${PORT}`;
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  // CI installs its own Chromium; the sandbox runs a locally-extracted build.
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: (process.env.CHROME_ARGS || "--no-sandbox --disable-dev-shm-usage --disable-gpu").split(" "),
+  timeout: 60000,
+});
 const report = {};
 
 const VIEWPORTS = [
@@ -132,10 +148,11 @@ try {
   /* ============ P2 · upgrade path (old state -> new build) ============ */
   for (const vp of VIEWPORTS) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
-    const page = await ctx.newPage();
-    await page.goto(base + "/", { waitUntil: "domcontentloaded" });
-    // seed a realistic legacy v3 state that has been through Fresh Start
-    await page.evaluate(() => {
+    // A real upgrade seeds storage BEFORE the app boots. Seeding after a load would be
+    // overwritten by that page's pagehide save — and would not test the upgrade at all.
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("__gate_seeded")) return;
+      localStorage.setItem("__gate_seeded", "1");
       const legacy = {
         version: 3,
         createdAt: Date.now() - 86400000 * 20,
@@ -149,8 +166,9 @@ try {
       localStorage.setItem("amirnet134:v1:fresh-start-v2", "1");
       localStorage.setItem("amirnet134:v1:backup-pre-reset", JSON.stringify(legacy));
     });
+    const page = await ctx.newPage();
     const logs = await collect(page);
-    await page.reload({ waitUntil: "load" });
+    await page.goto(base + "/", { waitUntil: "load" });
     await page.waitForTimeout(1400);
     const st = await state(page);
     await shot(page, `p2-upgrade-${vp.name}`);
@@ -162,6 +180,13 @@ try {
     check(`P2 ${vp.name}: legacy progress preserved`, st.lsKeys.includes("amirnet134:v1"), st.lsKeys.join(","));
     check(`P2 ${vp.name}: pre-reset backup kept`, st.lsKeys.some((k) => k.includes("backup-pre-reset")));
     check(`P2 ${vp.name}: no NaN/[object]`, st.verdict.length === 0, st.verdict.join(","));
+    // prove the legacy payload was actually consumed (not ignored and re-defaulted)
+    const persisted = await page.evaluate(() => {
+      try { return JSON.parse(localStorage.getItem("amirnet134:v1") || "{}"); } catch { return {}; }
+    });
+    check(`P2 ${vp.name}: state migrated to current schema`, (persisted.version || 0) >= 5, "v" + persisted.version);
+    check(`P2 ${vp.name}: seeded card survived migration`, !!(persisted.cards && Object.keys(persisted.cards).length), JSON.stringify(Object.keys(persisted.cards || {})).slice(0, 60));
+    check(`P2 ${vp.name}: examDate normalised to 2027-01-15`, (persisted.settings || {}).examDate === "2027-01-15", (persisted.settings || {}).examDate);
     report[`P2-${vp.name}`] = { ...st, logs };
     await ctx.close();
   }
@@ -169,16 +194,17 @@ try {
   /* ================== P3 · partial / interrupted state ================== */
   for (const vp of VIEWPORTS) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
-    const page = await ctx.newPage();
-    await page.goto(base + "/", { waitUntil: "domcontentloaded" });
-    await page.evaluate(() => {
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem("__gate_seeded")) return;
+      localStorage.setItem("__gate_seeded", "1");
       // marker present (fresh start "done") but the state itself is truncated
       localStorage.setItem("amirnet134:v1:fresh-start-v2", "1");
       localStorage.setItem("amirnet134:v1", JSON.stringify({ version: 5, settings: null, cards: null }));
       localStorage.setItem("amirnet134:v1:junk", "{not json");
     });
+    const page = await ctx.newPage();
     const logs = await collect(page);
-    await page.reload({ waitUntil: "load" });
+    await page.goto(base + "/", { waitUntil: "load" });
     await page.waitForTimeout(1400);
     const st = await state(page);
     await shot(page, `p3-partial-${vp.name}`);
@@ -186,6 +212,8 @@ try {
     check(`P3 ${vp.name}: survives corrupt state`, st.viewLen > 400, String(st.viewLen));
     check(`P3 ${vp.name}: nav still builds`, st.navCount === 5, String(st.navCount));
     check(`P3 ${vp.name}: recovery, not a blank screen`, !st.watchdog || st.viewLen > 0, `watchdog=${st.watchdog}`);
+    const p3keys = await page.evaluate(() => { try { return Object.keys(localStorage); } catch { return []; } });
+    check(`P3 ${vp.name}: original keys untouched by recovery`, p3keys.includes("amirnet134:v1") && p3keys.includes("amirnet134:v1:junk"), p3keys.join(","));
     report[`P3-${vp.name}`] = { ...st, logs };
     await ctx.close();
   }
