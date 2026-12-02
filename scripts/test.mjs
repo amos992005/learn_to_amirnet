@@ -2,7 +2,7 @@
    Headless integration test — mounts the real app modules against a jsdom
    document and verifies routing, triage, SRS, quiz, exams and the importer.
    ========================================================================= */
-import { JSDOM } from "/tmp/pwtest/node_modules/jsdom/lib/api.js";
+import { JSDOM } from "jsdom";
 import { pathToFileURL } from "node:url";
 
 const ROOT = pathToFileURL(process.cwd() + "/").href;

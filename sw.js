@@ -3,7 +3,7 @@
    ========================================================================= */
 
 // INJECTED_BY_BUILD: Build ID and Precache Assets List
-const BUILD_ID = "BUILD_ID_PLACEHOLDER";
+const BUILD_ID = "9e6f17a";
 const CACHE_NAME = "amirnet134-" + BUILD_ID;
 
 const PRECACHE_ASSETS = [
@@ -24,6 +24,7 @@ const PRECACHE_ASSETS = [
   "data/past_exams.js",
   "data/translation-overrides.js",
   "data/translation-classification.json",
+  "js/sw-register.js",
   "js/app.js",
   "js/store.js",
   "js/ui.js",

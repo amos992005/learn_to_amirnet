@@ -1,9 +1,17 @@
-import { BUILD_INFO } from "../data/build-info.js";
+let buildInfo = { version: "v6", commit: "dev", buildDate: "2026-12-02" };
+try {
+  const mod = await import("../data/build-info.js");
+  if (mod && mod.BUILD_INFO) {
+    buildInfo = mod.BUILD_INFO;
+  }
+} catch (e) {
+  console.warn("Could not dynamically load build-info.js, using fallback stamp:", e);
+}
 
 export const BUILD_STAMP = {
-  version: BUILD_INFO.version || "v5",
-  date: (BUILD_INFO.buildDate || "").slice(0, 10) || "2026-12-02",
-  commit: BUILD_INFO.commit || "dev",
+  version: buildInfo.version || "unknown",
+  date: (buildInfo.buildDate || "").slice(0, 10) || "2026-12-02",
+  commit: buildInfo.commit || "unknown",
 };
 
 /* =========================================================================
