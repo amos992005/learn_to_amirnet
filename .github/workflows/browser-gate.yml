@@ -33,7 +33,11 @@ jobs:
           # download or system deps are unavailable the job still runs the
           # Chromium gate, and the gate prints a SKIP line for WebKit.
           npx playwright install --with-deps chromium
-          npx playwright install --with-deps webkit || echo "::warning::WebKit install failed — WebKit assertions will be SKIPPED"
+          # Try with system deps, then plain; surface the reason in an annotation
+          # (job logs live on blob storage that is not always reachable).
+          npx playwright install --with-deps webkit > /tmp/wk.log 2>&1 \
+            || npx playwright install webkit >> /tmp/wk.log 2>&1 \
+            || echo "::warning title=WebKit install failed::$(tail -c 500 /tmp/wk.log | tr '\n' ' ' | tr -s ' ')"
 
       - name: Browser regression gate
         run: node scripts/browser-gate.mjs
