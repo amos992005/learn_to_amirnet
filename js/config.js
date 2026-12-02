@@ -1,7 +1,9 @@
+import { BUILD_INFO } from "../data/build-info.js";
+
 export const BUILD_STAMP = {
-  version: "v5-fresh-start",
-  date: "2026-12-02",
-  commit: "abca1e6",
+  version: BUILD_INFO.version || "v5",
+  date: (BUILD_INFO.buildDate || "").slice(0, 10) || "2026-12-02",
+  commit: BUILD_INFO.commit || "dev",
 };
 
 /* =========================================================================
