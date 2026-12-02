@@ -1,0 +1,6 @@
+{
+  "name": "amirnet-134",
+  "private": true,
+  "type": "module",
+  "description": "Static Amirnet study app. The package.json only marks .js files as ES modules for the Node verification scripts; there is no build step."
+}

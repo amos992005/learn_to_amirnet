@@ -170,18 +170,18 @@ ok(S.exemptionStatus(134).level === "pas", "134 = exemption");
 ok(S.exemptionStatus(120).level === "near", "120 = near exemption");
 
 /* ================= importer ================= */
-const rows = S.parseQuizletText("camouflage\tהסוואה\ncandid (adj)\tכן, ישר\ncapacity\tיכולת");
+const rows = S.parseQuizletText("testwordalpha\tבדיקה א\ntestwordbeta\tבדיקה ב\ntestwordgamma\tבדיקה ג");
 ok(rows.length === 3, "quizlet TSV parser", String(rows.length));
-ok(rows[1][1] === "כן, ישר", "hebrew definition parsed");
+ok(rows[1][1] === "בדיקה ב", "hebrew definition parsed");
 const res = S.importCards(rows, { deckName: "test" });
 ok(res.added === 3, "import adds 3 cards", JSON.stringify(res));
 ok(S.allCards().length === all.length + 3, "imported cards join the bank");
 const dup = S.importCards(rows);
 ok(dup.added === 0, "duplicates are not re-added");
 const before = all.length;
-S.saveWord("Heuristic");
+S.saveWord("zzheuristic");
 ok(S.allCards().length === before + 3 + 1, "1-click word saver adds to hard deck");
-const saved = S.allCards().find((c) => c.en === "Heuristic");
+const saved = S.allCards().find((c) => c.en === "zzheuristic");
 ok(S.stOf(saved.id) === 1, "saved word goes to 🔴 hard");
 
 /* ================= code round-trip ================= */
@@ -302,7 +302,7 @@ ok(pathDay === 1, "path starts at day 1", String(pathDay));
 ok(S.quota() === 30, "default quota 30 words/day", String(S.quota()));
 const assigned = S.dayAssignment();
 ok(assigned.length > 1, "bank split into study days", String(assigned.length));
-ok(assigned.every((d) => d.ids.length <= 30), "no day exceeds the quota");
+ok(assigned.every((d) => d.ids.length <= S.quota(d.day)), "no day exceeds its configured quota");
 ok(new Set(assigned.flatMap((d) => d.ids)).size === S.pathCards().length, "every card assigned to exactly one day");
 const d1 = S.dayWords(1);
 ok(d1.length === 30, "day 1 has 30 words", String(d1.length));
@@ -394,7 +394,7 @@ ok(v.querySelectorAll(".stage").length >= 3, "three stage tiles on the dashboard
 go("path", { day: 3 });
 v = document.getElementById("view");
 ok(txt(v).includes("יום 3"), "path renders the day page");
-ok(v.querySelectorAll(".chunk").length === 3, "day page shows 3 chunks of 10");
+ok(v.querySelectorAll(".chunk").length === 4, "day 3 shows 4 chunks of 10 (40/day)");
 ok(v.querySelectorAll(".stage").length === 3, "day page shows the 3 stages");
 
 /* locked day */
@@ -453,7 +453,8 @@ const importedRows = S.parseQuizletText(
 const imp = S.importCards(importedRows, { deckName: "quizlet" });
 ok(imp.added === 60, "60 Quizlet cards imported", String(imp.added));
 const afterMax = S.maxPathDay();
-ok(afterMax === beforeMax + 2, "import extends the path by 2 study days", `${beforeMax} → ${afterMax}`);
+const expectedAfter = 2 + Math.ceil((S.pathCards().length - S.quota(1) - S.quota(2)) / S.quota(3));
+ok(afterMax === expectedAfter, "import extends the path by the configured quota", `${beforeMax} → ${afterMax} (expected ${expectedAfter})`);
 const lastDay = S.dayWords(afterMax);
 ok(lastDay.some((c) => /^word\d+$/.test(c.en)), "imported words are assigned to the last day");
 const allAssigned = S.dayAssignment().flatMap((d) => d.ids);
@@ -464,6 +465,41 @@ const savedCard = S.saveWord("notwithstanding");
 ok(!!savedCard, "1-click saved word created");
 ok(S.dayAssignment().some((d) => d.ids.includes(savedCard.id)) || savedCard.he === "(הוסיפו תרגום)",
   "saved word is path-eligible once it has a translation");
+
+/* ================= Task 1: CSV vocabulary + config-driven day plan ================= */
+{
+  S.resetAll();
+  const { execFileSync } = await import("node:child_process");
+  const out = execFileSync(process.execPath, ["scripts/verify-vocab.js"], { encoding: "utf8" });
+  ok(/"missingInApp": 0/.test(out), "verify-vocab: 0 missing CSV terms");
+  ok(/"appDuplicates": 0/.test(out), "verify-vocab: 0 duplicate app terms");
+  ok(S.QUIZLET.length > 1000, "Quizlet CSV words are a static bank", String(S.QUIZLET.length));
+  ok(S.allCards().length === S.CORE.length + S.CONN.length + S.QUIZLET.length,
+    "every static word appears exactly once", String(S.allCards().length));
+  ok(S.quota(1) === 30 && S.quota(2) === 30 && S.quota(3) === 40,
+    "config schedule is 30 / 30 / 40", `${S.quota(1)}/${S.quota(2)}/${S.quota(3)}`);
+  ok(S.CHUNK_SIZE === 10, "chunkSize comes from config", String(S.CHUNK_SIZE));
+
+  // Days 1–2 must equal the legacy core-A–Z / connectors-A–Z slices.
+  const byEn = (a, b) => a.en.localeCompare(b.en, "en");
+  const legacyIds = [...S.CORE].sort(byEn).concat([...S.CONN].sort(byEn)).map((c) => c.id);
+  const plan = S.dayAssignment();
+  ok(JSON.stringify(plan[0].ids) === JSON.stringify(legacyIds.slice(0, 30)), "day 1 is unchanged from the legacy plan");
+  ok(JSON.stringify(plan[1].ids) === JSON.stringify(legacyIds.slice(30, 60)), "day 2 is unchanged from the legacy plan");
+  ok(plan[2].ids.length === 40 && S.dayChunks(3).length === 4, "day 3 uses 40 words / 4 chunks");
+  ok(plan.every((d) => d.ids.every((id) => S.cardById(id))), "plan references stable card IDs only");
+
+  // A config/bank re-plan must freeze days with progress.
+  S.markChunkDone(3, 0);
+  const frozen = JSON.stringify(S.dayAssignment().slice(0, 3));
+  S.shiftPath();
+  ok(JSON.stringify(S.dayAssignment().slice(0, 3)) === frozen, "re-plan never changes days with progress");
+  S.save(true);
+  const persisted = JSON.parse(localStorage.getItem("amirnet134:v1"));
+  ok(Array.isArray(persisted.path.plan.days) && persisted.path.plan.days.length === S.maxPathDay(),
+    "explicit day plan is persisted in localStorage");
+  S.resetAll();
+}
 
 
 /* ================= BUG 1: no raw HTML in questions ================= */

@@ -3,11 +3,16 @@
    Amirnet 134
    ========================================================================= */
 import { CORE_WORDS, CONNECTORS } from "../data/vocab.js";
+import { QUIZLET_WORDS } from "../data/quizlet-words.js";
 import { EXAMS } from "../data/past_exams.js";
 import { secsForQuestions } from "./timing.js";
+import { CONFIG, wordsPerDayFor } from "./config.js";
 
 const KEY = "amirnet134:v1";
 const DAY = 86400000;
+
+// Bumped whenever the persisted shape changes (migrations land in Task 3).
+export const SCHEMA_VERSION = 3;
 
 /* ---------------------------------------------------------------- utils */
 export const todayISO = (d = new Date()) =>
@@ -103,11 +108,20 @@ export function emit(evt, payload) {
 /* --------------------------------------------------------------- decks */
 export const CORE = CORE_WORDS.map((w) => ({ ...w, deck: "core" }));
 export const CONN = CONNECTORS.map((w) => ({ ...w, deck: "connectors" }));
+export const QUIZLET = QUIZLET_WORDS.map((w) => ({ ...w, deck: "quizlet" }));
 
 export function allCards() {
-  const base = [...CORE, ...CONN];
+  // Static banks first (core -> connectors -> Quizlet CSV), then user imports.
+  // De-duplicate by normalized English so every term exists exactly once.
+  const seen = new Set();
+  const base = [];
+  for (const c of [...CORE, ...CONN, ...QUIZLET]) {
+    const key = normEn(c.en);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    base.push(c);
+  }
   const extra = Object.values(state.imported || {}).map((c) => ({ ...c, deck: "imported" }));
-  const seen = new Set(base.map((c) => normEn(c.en)));
   return base.concat(extra.filter((c) => c.en && !seen.has(normEn(c.en))));
 }
 
@@ -453,51 +467,161 @@ export function importCode(code) {
 /* =========================================================================
    DAILY MASTERY PATH ENGINE
    -------------------------------------------------------------------------
-   Day N  ->  fixed slice of `dailyQuota` words (default 30, divisible by 10)
+   Day N  ->  explicit day plan (30 words on days 1–2, 40 from day 3)
    Stage 1: chunks of 10 -> learn -> 10/10 quiz -> next chunk -> end-of-day boss
    Stage 2: cumulative rotating quiz over previous days (count/mistake aware)
    Stage 3: daily real-exam practice set from data/past_exams.js
    ========================================================================= */
 
-export const CHUNK_SIZE = 10;
+export const CHUNK_SIZE = CONFIG.chunkSize;
 
-/** Canonical study order: core alphabetically, then VIP connectors. */
+/**
+ * Canonical study order.
+ *
+ * The first 358 entries keep the legacy ordering (core A–Z, then connectors
+ * A–Z) so days 1–2 — already studied — never change. New Quizlet CSV words
+ * come next, then user-imported cards. IDs, not array positions, are stored
+ * in the day plan.
+ */
 export function pathCards() {
   const byEn = (a, b) => a.en.localeCompare(b.en, "en");
-  const core = allCards().filter((c) => c.deck === "core").sort(byEn);
-  const conn = allCards().filter((c) => c.deck === "connectors").sort(byEn);
-  const extra = allCards().filter((c) => c.deck === "imported" && c.he && !/^\(/.test(c.he)).sort(byEn);
+  const cards = allCards();
+  const core = cards.filter((c) => c.deck === "core").sort(byEn);
+  const conn = cards.filter((c) => c.deck === "connectors").sort(byEn);
+  const quizlet = cards.filter((c) => c.deck === "quizlet").sort(byEn);
+  const extra = cards.filter((c) => c.deck === "imported" && c.he && !/^\(/.test(c.he)).sort(byEn);
+  return [...core, ...conn, ...quizlet, ...extra];
+}
+
+/**
+ * The pre-CSV study order (core A–Z, connectors A–Z, imports A–Z).
+ * Used only to migrate a learner's existing progress into the new plan.
+ */
+function legacyPathCards() {
+  const byEn = (a, b) => a.en.localeCompare(b.en, "en");
+  const cards = allCards();
+  const core = cards.filter((c) => c.deck === "core").sort(byEn);
+  const conn = cards.filter((c) => c.deck === "connectors").sort(byEn);
+  const extra = cards.filter((c) => c.deck === "imported" && c.he && !/^\(/.test(c.he)).sort(byEn);
   return [...core, ...conn, ...extra];
 }
 
-export function quota() {
+/** The old fixed quota, used only to reconstruct pre-migration day plans. */
+function legacyQuota() {
   const q = Math.round((state.settings.dailyQuota || 30) / CHUNK_SIZE) * CHUNK_SIZE;
   return Math.max(10, Math.min(100, q));
 }
 
-/** Day 1..N -> card ids. Deterministic: same bank => same day assignment. */
-export function dayAssignment() {
-  const cards = pathCards();
-  const q = quota();
-  const days = [];
-  for (let i = 0; i < cards.length; i += q) {
-    days.push({ day: days.length + 1, ids: cards.slice(i, i + q).map((c) => c.id) });
-  }
-  return days;
+/** Configured words for `day` (30 on days 1–2, 40 from day 3 by default). */
+export function quota(day = 1) {
+  const q = Math.round(wordsPerDayFor(day) / CHUNK_SIZE) * CHUNK_SIZE;
+  return Math.max(CHUNK_SIZE, Math.min(200, q));
 }
 
-export const maxPathDay = () => Math.max(1, dayAssignment().length);
+/**
+ * A day is frozen once it can no longer be re-planned safely:
+ * days 1–2 are always pinned (already studied), plus any day with progress.
+ */
+function isDayFrozen(day) {
+  if (day <= 2) return true;
+  const p = path();
+  const d = p.days[day];
+  if (d && (d.done || d.s1 || d.s2 || d.s3 || d.at)) return true;
+  return Object.keys(p.chunks).some((k) => k.startsWith(`${day}:`));
+}
+
+/**
+ * Build the explicit day plan. Frozen days keep their exact ID lists; all
+ * remaining cards are distributed over the future days by config quota.
+ */
+function buildDayPlan() {
+  const p = path();
+  const orderedIds = pathCards().map((c) => c.id);
+  const oldDays = p.plan && Array.isArray(p.plan.days) ? p.plan.days : null;
+  const frozen = new Map();
+
+  if (oldDays) {
+    for (const d of oldDays) {
+      if (isDayFrozen(d.day)) frozen.set(d.day, d.ids.slice());
+    }
+  } else {
+    // First run / migration from the pre-CSV app. Reconstruct the old plan
+    // (legacy order + fixed legacy quota) and freeze every day that already
+    // has progress, so no completed day changes even if it was beyond day 2.
+    const legacyIds = legacyPathCards().map((c) => c.id);
+    const lq = legacyQuota();
+    const legacyDays = [];
+    for (let i = 0; i < legacyIds.length; i += lq) {
+      legacyDays.push({ day: legacyDays.length + 1, ids: legacyIds.slice(i, i + lq) });
+    }
+    for (const d of legacyDays) {
+      if (d.day <= 2 || isDayFrozen(d.day)) frozen.set(d.day, d.ids.slice());
+    }
+    // A brand-new learner still gets the configured days 1–2 (30 + 30).
+    if (!frozen.has(1)) frozen.set(1, orderedIds.slice(0, quota(1)));
+    if (!frozen.has(2)) {
+      const q1 = quota(1), q2 = quota(2);
+      frozen.set(2, orderedIds.slice(q1, q1 + q2));
+    }
+  }
+
+  const reserved = new Set([...frozen.values()].flat());
+  const pool = orderedIds.filter((id) => !reserved.has(id));
+  const maxFrozen = Math.max(0, ...frozen.keys());
+  const days = [];
+  let i = 0, day = 1;
+
+  while (day <= maxFrozen || i < pool.length) {
+    if (frozen.has(day)) {
+      days.push({ day, ids: frozen.get(day) });
+    } else {
+      const q = quota(day);
+      days.push({ day, ids: pool.slice(i, i + q) });
+      i += q;
+    }
+    day++;
+    if (day > 2000) break; // safety valve
+  }
+
+  const newWordsEndDay = days.reduce((last, d) => (d.ids.length ? d.day : last), 0);
+  p.plan = {
+    version: 1,
+    days,
+    generatedAt: Date.now(),
+    newWordsEndDay: CONFIG.newWordsEndDay || newWordsEndDay,
+  };
+  return p.plan;
+}
+
+/** Return the stored plan, rebuilding only when new cards need a home. */
+function ensurePlan() {
+  const p = path();
+  if (p.plan && Array.isArray(p.plan.days) && p.plan.days.length) {
+    const assigned = new Set(p.plan.days.flatMap((d) => d.ids));
+    const complete = pathCards().every((c) => assigned.has(c.id));
+    if (complete) return p.plan;
+  }
+  return buildDayPlan();
+}
+
+/** Day 1..N -> { day, ids }. The explicit, stable-ID day plan. */
+export function dayAssignment() {
+  return ensurePlan().days.map((d) => ({ day: d.day, ids: d.ids.slice() }));
+}
+
+export const maxPathDay = () => Math.max(1, ensurePlan().days.length);
 
 export function dayWords(day) {
-  const a = dayAssignment().find((d) => d.day === day);
+  const a = ensurePlan().days.find((d) => d.day === day);
   return a ? a.ids.map((id) => cardById(id)).filter(Boolean) : [];
 }
 
 /* ------------------------------------------------------------- state */
 function freshPath() {
   return {
-    version: 2,
-    quota: quota(),
+    version: 3,
+    quota: quota(1),
+    plan: null,     // { version, days:[{day,ids}], generatedAt, newWordsEndDay }
     chunks: {},   // "day:chunkIdx" -> true (quiz passed 10/10)
     days: {},     // day -> { s1, s2, s3, done, at }
     words: {},    // id -> { cc: cumulativeQuizCount, mc: mistakeCount, last: "ok"|"miss", at }
@@ -513,17 +637,22 @@ export function path() {
   // migrate / repair light shapes
   p.chunks = p.chunks || {}; p.days = p.days || {}; p.words = p.words || {};
   p.cumul = p.cumul || {}; p.exam = p.exam || {}; p.stats = p.stats || freshPath().stats;
+  if (p.plan === undefined) p.plan = null;
   return p;
 }
 
 export function savePath() { save(true); emit("path"); }
 
-/** Called when quota or the bank changed: re-derive day mappings, keep progress by card id. */
+/**
+ * Called when config or the bank changed: re-plan FUTURE days only.
+ * Frozen days (1–2 and anything with progress) keep their exact word IDs.
+ */
 export function shiftPath() {
   const p = path();
-  p.quota = quota();
-  p.cumul = {};    // selections were tied to the previous mapping
-  p.exam = {};
+  p.quota = quota(1);
+  buildDayPlan();
+  for (const key of Object.keys(p.cumul)) if (!isDayFrozen(+key)) delete p.cumul[key];
+  for (const key of Object.keys(p.exam)) if (!isDayFrozen(+key)) delete p.exam[key];
   savePath();
 }
 
@@ -851,7 +980,8 @@ export function pathProgress() {
   const done = completedDays().length;
   const learnedIds = [];
   for (const d of completedDays()) for (const c of dayWords(d)) learnedIds.push(c.id);
-  return { max, done, current: currentDay(), learned: learnedIds.length, quota: quota() };
+  const current = currentDay();
+  return { max, done, current, learned: learnedIds.length, quota: quota(current) };
 }
 
 /* --------------------------------------------------------------- plan */

@@ -53,21 +53,8 @@ export function render(root, go) {
             class: "inp", type: "date", value: s.examDate,
             onchange: (e) => { S.updateSettings({ examDate: e.target.value }); toast("תאריך הבחינה עודכן", "ok"); },
           })),
-          field("מילים ליום במסלול (כפולה של 10)", el("select", {
-            class: "inp",
-            onchange: (e) => {
-              const q = +e.target.value;
-              modal({
-                title: `לחלק ${q} מילים ליום?`,
-                body: el("p", { class: "muted small" },
-                  `המאגר (${S.pathCards().length} כרטיסים) יחולק מחדש לימים של ${q} מילים. התקדמות שכבר נשמרה לפי כרטיס נשמרת, אבל בחירות המבחן המצטבר ייבנו מחדש.`),
-                actions: [{ label: "ביטול", class: "ghost" }, { label: "חלק מחדש", class: "primary", onClick: () => {
-                  S.updateSettings({ dailyQuota: q }); S.shiftPath();
-                  toast(`חלוקה חדשה: ${q} מילים ליום`, "ok"); go("settings");
-                } }],
-              });
-            },
-          }, [10, 20, 30, 40, 50, 60].map((n) => el("option", { value: n, selected: (s.dailyQuota || 30) === n }, `${n} מילים ליום`)))),
+          field("קצב המסלול (js/config.js)", el("div", { class: "inp", style: "line-height:1.7" },
+            `ימים 1–2: ${S.quota(1)} מילים · מיום 3: ${S.quota(3)} מילים · קבוצה: ${S.CHUNK_SIZE}`)),
           field("גודל המבחן המצטבר (20–50)", el("select", {
             class: "inp",
             onchange: (e) => { S.updateSettings({ cumulativeSize: +e.target.value }); toast("גודל המבחן המצטבר עודכן", "ok"); },
@@ -138,9 +125,9 @@ export function render(root, go) {
   root.append(el("div", { class: "card", style: "margin-top:16px" },
     el("h2", { class: "sec" }, "ℹ️ על הנתונים"),
     el("ul", { class: "small muted", style: "margin:0;padding-inline-start:18px;line-height:1.9" },
-      el("li", {}, "358 כרטיסים מובנים: 250 מילות NITE + 108 מילות קישור אקדמיות."),
-      el("li", {}, `המסלול היומי מחלק את כל הכרטיסים לימים של ${S.quota()} מילים (${Math.ceil(S.pathCards().length / S.quota())} ימים). כל מילה מיובאת נכנסת אוטומטית למסלול.`),
-      el("li", {}, "סט Quizlet 505425269 (1,183 כרטיסים) — לייבוא בלחיצה אחת דרך „ייבוא מ-Quizlet”."),
+      el("li", {}, `${S.CORE.length} מילות NITE + ${S.CONN.length} מילות קישור + ${S.QUIZLET.length} מילים מסט Quizlet = ${S.allCards().length} כרטיסים.`),
+      el("li", {}, `המסלול היומי: ימים 1–2 עם ${S.quota(1)} מילים, מיום 3 עם ${S.quota(3)} (${S.maxPathDay()} ימים). כל מילה מיובאת נכנסת אוטומטית למסלול.`),
+      el("li", {}, "סט Quizlet 505425269 (1,183 שורות, 1,175 מילים ייחודיות) מוזג לתוך המאגר; כפילויות וסתירות תורגמו מדווחות."),
       el("li", {}, "285 שאלות אמיתיות מ-4 נוסחי בחינות אמי\"ר רשמיות של מאל\"ו, עם תחקור בעברית."),
       el("li", {}, "השאלות הן מתוך נוסחי בחינות לדוגמה של המרכז הארצי לבחינות ולהערכה (מאל\"ו), בעל זכויות היוצרים. השימוש נעשה באחריות המשתמש בלבד."))));
 }

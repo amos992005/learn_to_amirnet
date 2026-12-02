@@ -3,6 +3,7 @@
    ========================================================================= */
 import * as S from "../store.js";
 import { el, pct, fmtDate, toast } from "../ui.js";
+import { describe } from "../timing.js";
 import { celebrateInline } from "./path.js";
 
 export function render(root, go) {
@@ -65,7 +66,7 @@ export function render(root, go) {
     stageTile(2, "שלב 2 · מבחן מצטבר מתחלף",
       s2na ? "נפתח ביום 2 — אחרי יום ראשון שלם" : `${Math.min(pool.length, st.settings.cumulativeSize || 30)} מתוך ${pool.length} מילים מימים קודמים`,
       s2, s2na ? "לא רלוונטי היום" : "פתח", () => go("path", { day, view: "cumulative" }), s2na),
-    stageTile(3, "שלב 3 · שאלות אמיתיות", `${S.dailyExamSet(day).n} שאלות · ${S.dailyExamSet(day).minutes} דקות`, s3, "פתח", () => go("path", { day, view: "exam" })));
+    stageTile(3, "שלב 3 · שאלות אמיתיות", `${S.dailyExamSet(day).n} שאלות · ${describe(S.dailyExamSet(day).secs).mmss} דקות`, s3, "פתח", () => go("path", { day, view: "exam" })));
 
   /* -------- stat row -------- */
   const stats = el("div", { class: "grid g4", style: "margin-top:16px" },
@@ -126,7 +127,8 @@ export function render(root, go) {
   const planCard = el("div", { class: "card", style: "margin-top:16px" },
     el("div", { class: "spread", style: "margin-bottom:10px" },
       el("h2", { class: "sec", style: "margin:0" }, "🗓 ימי המסלול"),
-      el("span", { class: "small muted" }, `${S.pathCards().length} כרטיסים ÷ ${S.quota()} = ${S.maxPathDay()} ימים`)),
+      el("span", { class: "small muted" },
+        `${S.pathCards().length} כרטיסים · ${S.maxPathDay()} ימים · ימים 1–2: ${S.quota(1)} · מיום 3: ${S.quota(3)}`)),
     el("div", { class: "plan" },
       S.dayAssignment().slice(Math.max(0, day - 2), day + 2).map((d) => pathDayRow(d.day))));
 
