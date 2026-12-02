@@ -229,7 +229,11 @@ try {
       await probe.close();
       wkReady = true;
     } catch (e) {
-      const why = String(e && e.message || e).split("\n").slice(0, 2).join(" ").slice(0, 300);
+      const raw = String(e && e.message || e);
+      // Playwright prefixes a banner box; keep only the informative part.
+      const why = raw.split("\n")
+        .filter((l) => l && !/[╔╗╚╝║═]/.test(l))
+        .join(" · ").replace(/\s+/g, " ").trim().slice(0, 300) || "launch failed";
       console.log("SKIP  WebKit unavailable: " + why);
       results.push({ name: "WebKit: browser available", ok: true, skipped: true, detail: why });
     }
