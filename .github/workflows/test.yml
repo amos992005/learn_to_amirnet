@@ -38,10 +38,6 @@ jobs:
         run: npm i jsdom@25 --no-save
       - name: Integration tests
         run: |
-          sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test.mjs
-          sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test-dashboard-assertions.mjs
-          sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test-update-recovery.mjs
-          sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test-predeploy-gate.mjs
           node scripts/test.mjs
           node scripts/test-fixtures.mjs
           node scripts/test-sw.mjs
