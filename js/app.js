@@ -246,97 +246,41 @@ window.addEventListener("pagehide", () => {
 });
 
 // expose a few helpers for debugging in the console
+// lets sub-modules ask the router to re-render after a settings change
+window.__amirnetRerender = () => { renderRoute(); refreshBadges(); };
 window.__amirnet = { go, reset: S.resetAll, state: S.getState, exportCode: S.exportCode, importCards: S.importCards, path: S.path };
 }
 
 /* ------------------------------------------------------------- PWA & Auto-Update */
 async function initPWA() {
-  // 1. Check for ?reset-cache=1 escape hatch
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get("reset-cache") === "1") {
-    try {
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        for (const r of regs) await r.unregister();
-      }
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        for (const k of keys) await caches.delete(k);
-      }
-      // Strip query param and reload cleanly
-      window.location.replace(window.location.pathname);
-      return;
-    } catch (e) {
-      console.warn("reset-cache failed:", e);
-    }
-  }
+  // Service Worker registration, update checks and the ?reset-cache=1 hatch now
+  // live in js/sw-boot.js (a classic script). They MUST NOT live inside this
+  // module: during the 2026-12-02 outage app.js failed to parse, which would
+  // have made it impossible for an affected visitor to ever receive the fix.
 
-  // 2. Request persistent storage where available (helps protect against iOS ITP)
+  // Request persistent storage where available (protects against eviction).
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {});
   }
 
-  // 3. Register Service Worker (relative path for subpath compatibility)
-  let swReg = null;
-  if ('serviceWorker' in navigator) {
-    try {
-      swReg = await navigator.serviceWorker.register("sw.js", { scope: "./" });
-      
-      // Check for updates on startup
-      swReg.update().catch(() => {});
-
-      // On update found
-      swReg.addEventListener("updatefound", () => {
-        const newWorker = swReg.installing;
-        if (!newWorker) return;
-        newWorker.addEventListener("statechange", () => {
-          if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
-            handleUpdateReady();
-          }
-        });
-      });
-    } catch (err) {
-      console.warn("SW registration error:", err);
-    }
-
-    // When new SW activates and takes control, reload once if appropriate
-    let refreshing = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!refreshing) {
-        refreshing = true;
-        // Check session before auto-reload
-        const sess = S.getSession();
-        if (!sess) {
-          window.location.reload();
-        }
-      }
-    });
-  }
-
-  // 4. Fallback version check via version.json
+  // Fallback version check: if the deployed version.json disagrees with the
+  // stamp we booted with, tell app.js's own UI to offer a reload.
   async function checkVersion() {
     try {
-      if (swReg) swReg.update().catch(() => {});
       const res = await fetch("data/version.json?t=" + Date.now(), { cache: "no-store" });
       if (res.ok) {
         const info = await res.json();
-        // If current commit is known and differs from remote
         if (info && info.commit && BUILD_STAMP && BUILD_STAMP.commit &&
             info.commit !== BUILD_STAMP.commit && BUILD_STAMP.commit !== "dev") {
           handleUpdateReady();
         }
       }
-    } catch (e) {}
+    } catch (e) { /* version.json is optional */ }
   }
 
-  // Periodic check every 10 minutes
   setInterval(checkVersion, 10 * 60 * 1000);
-
-  // Check on tab visible
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      checkVersion();
-    }
+    if (document.visibilityState === "visible") checkVersion();
   });
 }
 

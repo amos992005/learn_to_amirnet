@@ -11,9 +11,16 @@
         cache-first only as an offline fallback.
    ========================================================================= */
 
-const BUILD_ID = "683267d";           // injected by the deploy workflow
+// Two DISTINCT sentinels, rewritten by the deploy workflow:
+//   s/BUILD_ID_PLACEHOLDER/<sha>/        -> the cache version
+//   s/IS_DEV_BUILD/RELEASE_BUILD/        -> flips the dev guard off
+// They must stay distinct. A build once shipped with the injected SHA also used
+// as the dev comparison, so IS_DEV was permanently true and the Service Worker
+// silently never installed — the very fallback meant to deliver fixes.
+const BUILD_ID = "BUILD_ID_PLACEHOLDER";
+const BUILD_CHANNEL = "IS_DEV_BUILD";
 const CACHE_NAME = "amirnet134-" + BUILD_ID;
-const IS_DEV = BUILD_ID === "683267d";
+const IS_DEV = BUILD_CHANNEL !== "RELEASE_BUILD";   // dev until the deploy flips it
 
 // Files that MUST all be present for a coherent app. If one fails, install fails.
 const PRECACHE_ASSETS = [
@@ -32,6 +39,7 @@ const PRECACHE_ASSETS = [
   "js/app.js",
   "js/config.js",
   "js/watchdog.js",
+  "js/sw-boot.js",
   "js/store.js",
   "js/ui.js",
   "js/quiz.js",
@@ -53,8 +61,15 @@ self.addEventListener("install", (event) => {
   if (IS_DEV) return;
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      // all-or-nothing: a single failure rejects install() and nothing is kept
-      await cache.addAll(PRECACHE_ASSETS);
+      // all-or-nothing: a single failure rejects install() and nothing is kept.
+      // cache:"reload" bypasses the HTTP disk cache, otherwise this re-caches the
+      // exact stale bytes the browser already had and the "update" is a no-op.
+      await Promise.all(PRECACHE_ASSETS.map((url) =>
+        fetch(new Request(url, { cache: "reload" })).then((res) => {
+          if (!res.ok) throw new Error("precache failed: " + url + " (" + res.status + ")");
+          return cache.put(url, res);
+        })
+      ));
     }).then(() => self.skipWaiting())
       .catch((err) => {
         // leave no partial cache behind
@@ -104,18 +119,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: cache-first, then network with write-through
+  // Static assets: NETWORK FIRST, cache as the offline fallback only.
+  //
+  // Why not cache-first: with a broken file cached, a returning visitor kept the
+  // broken app.js indefinitely. Proof (real Chromium, warm cache): the server was
+  // never even asked for js/app.js — caches.match() answered from the stale entry,
+  // and even after the new worker deleted that cache the HTTP disk cache
+  // (max-age=600) still returned the old bytes. Network-first makes a deploy win
+  // on the very next load, which is what a recovery path must guarantee.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
+    fetch(new Request(req, { cache: "no-cache" }))
+      .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
         }
         return res;
-      });
-    })
+      })
+      .catch(() => caches.match(req).then((r) => r || Response.error()))
   );
 });
 

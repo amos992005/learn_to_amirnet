@@ -31,12 +31,20 @@ jobs:
           DATE_ONLY=$(date -u +"%Y-%m-%d")
           node scripts/write-build-info.mjs "$SHORT_SHA" "$BUILD_DATE"
           sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
+          sed -i "s/IS_DEV_BUILD/RELEASE_BUILD/" sw.js
           sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
 
       - name: Install Playwright Chromium
         run: |
           npm i playwright@1.48.2 --no-save
+          # Chromium is required. WebKit (iOS proxy) is best-effort: if its
+          # download or system deps are unavailable the job still runs the
+          # Chromium gate, and the gate prints a SKIP line for WebKit.
           npx playwright install --with-deps chromium
+          # `--with-deps webkit` exits 100 on this image (missing font packages),
+          # so install the browser alone and let the gate SKIP WebKit if it cannot launch.
+          npx playwright install webkit || true
+
 
       - name: Browser regression gate
         run: node scripts/browser-gate.mjs
@@ -74,6 +82,7 @@ jobs:
           DATE_ONLY=$(date -u +"%Y-%m-%d")
           node scripts/write-build-info.mjs "$SHORT_SHA" "$BUILD_DATE"
           sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
+          sed -i "s/IS_DEV_BUILD/RELEASE_BUILD/" sw.js
           sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -93,7 +102,14 @@ jobs:
       - name: Install Playwright Chromium
         run: |
           npm i playwright@1.48.2 --no-save
+          # Chromium is required. WebKit (iOS proxy) is best-effort: if its
+          # download or system deps are unavailable the job still runs the
+          # Chromium gate, and the gate prints a SKIP line for WebKit.
           npx playwright install --with-deps chromium
+          # `--with-deps webkit` exits 100 on this image (missing font packages),
+          # so install the browser alone and let the gate SKIP WebKit if it cannot launch.
+          npx playwright install webkit || true
+
       - name: Smoke the live site
         env:
           EXPECTED_SHA: ${{ github.sha }}

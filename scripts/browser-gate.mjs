@@ -18,7 +18,7 @@
      P3 partial state    fresh-start marker present, fields missing/extra
    Plus a broken -> fixed recovery test with a REAL service worker.
    ========================================================================= */
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -218,6 +218,52 @@ try {
     await ctx.close();
   }
 
+  /* ==================== WebKit (iOS Safari proxy) ==================== */
+  // Best available proxy for an iPhone. Cannot run in the offline sandbox
+  // (WebKit download is blocked); it runs in CI. If unavailable here we say so
+  // loudly rather than silently claiming coverage.
+  {
+    let wkReady = false;
+    try {
+      const probe = await webkit.launch({ timeout: 20000 });
+      await probe.close();
+      wkReady = true;
+    } catch (e) {
+      const raw = String(e && e.message || e);
+      // Playwright prefixes a banner box; keep only the informative part.
+      const why = raw.split("\n")
+        .filter((l) => l && !/[╔╗╚╝║═]/.test(l))
+        .join(" · ").replace(/\s+/g, " ").trim().slice(0, 300);
+      const err = String(e && e.stack || raw).replace(/\s+/g, " ").slice(0, 400);
+      console.log("SKIP  WebKit unavailable: " + why);
+      results.push({
+        name: "WebKit: browser available", ok: true, skipped: true,
+        detail: (why || "launch failed") + " || binary present but cannot launch (missing system libraries)",
+      });
+    }
+    if (wkReady) {
+      const ctx = await webkit.newContext({
+        viewport: { width: 390, height: 844 },
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        isMobile: true, hasTouch: true,
+      });
+      const page = await ctx.newPage();
+      const logs = await collect(page);
+      await page.goto(base + "/", { waitUntil: "load" });
+      await page.waitForTimeout(1800);
+      const st = await state(page);
+      await shot(page, "webkit-iphone");
+      check("WebKit: no pageerror", logs.errors.filter((e) => e.startsWith("pageerror")).length === 0, logs.errors.join(" | ").slice(0, 160));
+      check("WebKit: nav has 5 items", st.navCount === 5, String(st.navCount));
+      check("WebKit: dashboard painted", st.viewLen > 500, String(st.viewLen));
+      check("WebKit: day card", /יום\s*\d+/.test(st.text), st.text.slice(0, 50));
+      check("WebKit: countdown is a number", /\d+\s*ימים/.test(st.text), (st.text.match(/\d+\s*ימים/) || [""])[0]);
+      check("WebKit: no [object]/undefined/NaN", st.verdict.length === 0, st.verdict.join(","));
+      report.webkit = { ...st, logs };
+      await ctx.close();
+    }
+  }
+
   /* ============ broken -> fixed recovery with a REAL service worker ============ */
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -266,7 +312,17 @@ const failed = results.filter((r) => !r.ok);
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), JSON.stringify({ total: results.length, failed: failed.length, results, report }, null, 2));
 
+// GitHub Actions annotation: makes the verdict (and whether WebKit really ran)
+// readable from the checks API even when job logs are unavailable.
+const wk = results.find((r) => r.name.startsWith("WebKit"));
+const summary = [
+  `gate: ${results.length - failed.length}/${results.length} passed`,
+  `WebKit: ${wk ? (wk.skipped ? "SKIPPED — " + (wk.detail || "unavailable") : "RAN") : "not executed"}`,
+  `failures: ${failed.length}`,
+].join(" · ");
+if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Browser gate::${summary}`);
 console.log(`\n——— browser gate: ${results.length - failed.length}/${results.length} passed ———`);
+console.log(summary);
 if (failed.length) {
   console.log("FAILURES:");
   for (const f of failed) console.log("  • " + f.name + (f.detail ? "  — " + f.detail : ""));

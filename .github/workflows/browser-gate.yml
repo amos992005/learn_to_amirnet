@@ -24,11 +24,34 @@ jobs:
           DATE_ONLY=$(date -u +"%Y-%m-%d")
           node scripts/write-build-info.mjs "$SHORT_SHA" "$BUILD_DATE"
           sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
+          sed -i "s/IS_DEV_BUILD/RELEASE_BUILD/" sw.js
           sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
       - name: Install Playwright Chromium
         run: |
           npm i playwright@1.48.2 --no-save
+          # Chromium is required. WebKit (iOS Safari proxy) is best-effort.
+          #
+          # `install --with-deps webkit` aborts with exit 100 on this runner image
+          # because WebKit's font list includes packages the image does not carry
+          # (fonts-wqy-zenhei, fonts-tlwg-loma-otf, fonts-freefont-ttf). That failed
+          # the whole step. Install the browser without deps, then add only the
+          # libraries that actually resolve; the gate SKIPs WebKit if it still
+          # cannot launch, and says why.
           npx playwright install --with-deps chromium
+          npx playwright install webkit > /tmp/wk.log 2>&1 || true
+          sudo apt-get install -y --no-install-recommends \
+            libwoff1 libopus0 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
+            libgstreamer-plugins-bad1.0-0 libharfbuzz-icu0 libhyphen0 libmanette-0.2-0 \
+            libwebpdemux2 libenchant-2-2 libgles2 libx264-164 2>/dev/null || true
+          npx playwright install webkit >> /tmp/wk.log 2>&1 \
+            || echo "::warning title=WebKit install failed::$(tail -c 500 /tmp/wk.log | tr '\n' ' ' | tr -s ' ')"
+
+      - name: Report browser availability
+        if: always()
+        run: |
+          WK=$(ls -d ~/.cache/ms-playwright/webkit-* 2>/dev/null | head -1)
+          echo "::notice title=Browsers::webkit=$([ -n "$WK" ] && echo present || echo MISSING)"
+
       - name: Browser regression gate
         run: node scripts/browser-gate.mjs
       - name: Evidence
