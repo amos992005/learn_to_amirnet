@@ -309,7 +309,7 @@ await writeFile(join(OUT, "report.json"), JSON.stringify({ total: results.length
 const wk = results.find((r) => r.name.startsWith("WebKit"));
 const summary = [
   `gate: ${results.length - failed.length}/${results.length} passed`,
-  `WebKit: ${wk ? (wk.skipped ? "SKIPPED (browser unavailable)" : "RAN") : "not executed"}`,
+  `WebKit: ${wk ? (wk.skipped ? "SKIPPED — " + (wk.detail || "unavailable") : "RAN") : "not executed"}`,
   `failures: ${failed.length}`,
 ].join(" · ");
 if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Browser gate::${summary}`);
