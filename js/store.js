@@ -18,6 +18,11 @@ const DAY = 86400000;
 export const SCHEMA_VERSION = 5;
 export const PRE_RESET_BACKUP_KEY = "amirnet134:v1:backup-pre-reset";
 export const FRESH_START_MARKER = "amirnet134:v1:fresh-start-v2";
+export const EXAM_DATE_BACKUP_KEY = "amirnet134:v1:backup-pre-examdate";
+// Declared before load() runs: `let state = load()` executes during module init,
+// so anything it touches must already be initialized (temporal dead zone).
+export const LEGACY_EXAM_DATES = ["2027-01-06"];
+export const LOAD_FAILURE_BACKUP_KEY = "amirnet134:v1:backup-load-failure";
 
 /* ---------------------------------------------------------------- utils */
 export const todayISO = (d = new Date()) =>
@@ -45,6 +50,7 @@ export const defaultState = () => ({
   createdAt: Date.now(),
   settings: {
     examDate: CONFIG.examDate || "2027-01-15",
+    examDateUserSet: false,   // true once the learner picks a date themselves
     planStart: todayISO(),
     dailyGoal: 60,
     reflexSeconds: 4,
@@ -68,9 +74,33 @@ export const defaultState = () => ({
 let state = load();
 
 /**
+ * One-time exam-date correction (idempotent, non-destructive).
+ *
+ * The old build hard-coded 2027-01-06. The learner's real target is 2027-01-15.
+ * If they never picked a date themselves we move it once, keep a backup, and
+ * flag it — after that we never touch it again. A deliberate choice always wins.
+ */
+export function applyExamDateFix(obj, rawString = null) {
+  if (!obj || !obj.settings) return obj;
+  const st = obj.settings;
+  if (st.examDateUserSet) return obj;                    // learner chose: hands off
+  if (!LEGACY_EXAM_DATES.includes(st.examDate)) return obj;
+  try {
+    if (typeof localStorage !== "undefined" && !localStorage.getItem(EXAM_DATE_BACKUP_KEY)) {
+      localStorage.setItem(EXAM_DATE_BACKUP_KEY, rawString || JSON.stringify(obj));
+    }
+  } catch {}
+  return {
+    ...obj,
+    settings: { ...st, examDate: CONFIG.examDate || "2027-01-15", examDateUserSet: false },
+  };
+}
+
+/**
  * Migration helper: migrates pre-v4 states (deterministic IDs, backup copy).
  */
-export function migrateState(rawObj, rawString = null) {
+export function migrateState(rawObjIn, rawString = null) {
+  let rawObj = rawObjIn;
   if (!rawObj || typeof rawObj !== "object") return defaultState();
 
   // Fresh Start V2 Migration:
@@ -108,6 +138,8 @@ export function migrateState(rawObj, rawString = null) {
     return clean;
   }
 
+  rawObj = applyExamDateFix(rawObj, rawString);
+
   // If already fresh start, normal schema bump/passthrough
   const s = {
     ...defaultState(),
@@ -127,16 +159,28 @@ function load() {
     const parsed = JSON.parse(raw);
     if (!parsed.version || parsed.version < SCHEMA_VERSION) {
       const migrated = migrateState(parsed, raw);
-      try { localStorage.setItem(KEY, JSON.stringify(migrated)); } catch {}
-      return migrated;
+      const fixed = applyExamDateFix(migrated, raw);
+      try { localStorage.setItem(KEY, JSON.stringify(fixed)); } catch {}
+      return fixed;
     }
+    // already current schema — still run the idempotent date correction
+    const fixed = applyExamDateFix(parsed, raw);
+    if (fixed !== parsed) { try { localStorage.setItem(KEY, JSON.stringify(fixed)); } catch {} }
     return {
-      ...defaultState(), ...parsed,
-      settings: { ...defaultState().settings, ...(parsed.settings || {}) },
-      stats: { ...defaultState().stats, ...(parsed.stats || {}) },
+      ...defaultState(), ...fixed,
+      settings: { ...defaultState().settings, ...(fixed.settings || {}) },
+      stats: { ...defaultState().stats, ...(fixed.stats || {}) },
     };
   } catch (e) {
-    console.warn("state load failed", e);
+    console.error("state load failed — keeping the raw payload recoverable", e);
+    // Do NOT silently start fresh on top of real data. Keep the raw string so the
+    // watchdog / rescue export can hand it back, and return defaults for this run.
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw && !localStorage.getItem(LOAD_FAILURE_BACKUP_KEY)) {
+        localStorage.setItem(LOAD_FAILURE_BACKUP_KEY, raw);
+      }
+    } catch {}
     return defaultState();
   }
 }
@@ -1185,6 +1229,8 @@ export function currentPlanDay() {
 
 /* ------------------------------------------------------------ settings */
 export function updateSettings(patch) {
+  // a learner-chosen exam date must never be overwritten by a migration again
+  if (patch && Object.prototype.hasOwnProperty.call(patch, "examDate")) patch = { ...patch, examDateUserSet: true };
   state.settings = { ...state.settings, ...patch };
   save(true);
   emit("settings", state.settings);

@@ -1,34 +1,40 @@
 /* =========================================================================
-   Amirnet 134 — Service Worker (Single-Build Cache-First with Safe Fallback)
+   Amirnet 134 — Service Worker
+   -------------------------------------------------------------------------
+   Versioning rules (learned from the 2026-12-02 outage):
+     1. ONE cache name, derived from the injected build id. Never a mix.
+     2. The shell is cached ATOMICALLY: if any required file fails to fetch,
+        the whole install is rejected and nothing is written. A half-cached
+        app shell is what produces "old app.js + new index.html".
+     3. On activate every other amirnet cache is deleted.
+     4. Network-first for navigation, so a new deploy is picked up on reload;
+        cache-first only as an offline fallback.
    ========================================================================= */
 
-// INJECTED_BY_BUILD: Build ID and Precache Assets List
-const BUILD_ID = "BUILD_ID_PLACEHOLDER";
+const BUILD_ID = "BUILD_ID_PLACEHOLDER";           // injected by the deploy workflow
 const CACHE_NAME = "amirnet134-" + BUILD_ID;
+const IS_DEV = BUILD_ID === "BUILD_ID_PLACEHOLDER";
 
+// Files that MUST all be present for a coherent app. If one fails, install fails.
 const PRECACHE_ASSETS = [
   "./",
   "index.html",
   "manifest.webmanifest",
   "assets/styles.css",
-  "assets/icon-192.svg",
-  "assets/icon-512.svg",
-  "assets/apple-touch-icon.svg",
   "assets/icon-192.png",
   "assets/icon-512.png",
   "assets/apple-touch-icon.png",
-  "data/version.json",
-  "data/build-info.js",
   "data/connectors.js",
   "data/quizlet-words.js",
   "data/past_exams.js",
   "data/translation-overrides.js",
   "data/translation-classification.json",
   "js/app.js",
+  "js/config.js",
+  "js/watchdog.js",
   "js/store.js",
   "js/ui.js",
   "js/quiz.js",
-  "js/config.js",
   "js/normalize.js",
   "js/text.js",
   "js/timing.js",
@@ -39,103 +45,83 @@ const PRECACHE_ASSETS = [
   "js/modules/sim.js",
   "js/modules/settings.js",
   "js/modules/addword.js",
-  "js/modules/random-quiz.js"
+  "js/modules/random-quiz.js",
 ];
 
-// Install: precache all required assets
 self.addEventListener("install", (event) => {
+  // In dev (no injected build id) do not precache at all — better no SW than a wrong one.
+  if (IS_DEV) return;
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      // Fetch and cache all assets individually so a single 404 does not fail entire installation
-      await Promise.allSettled(
-        PRECACHE_ASSETS.map(async (asset) => {
-          try {
-            const response = await fetch(asset, { cache: "no-cache" });
-            if (response && response.ok) {
-              await cache.put(asset, response);
-            }
-          } catch (e) {
-            console.warn("Precache failed for asset:", asset, e);
-          }
-        })
-      );
+      // all-or-nothing: a single failure rejects install() and nothing is kept
+      await cache.addAll(PRECACHE_ASSETS);
     }).then(() => self.skipWaiting())
+      .catch((err) => {
+        // leave no partial cache behind
+        return caches.delete(CACHE_NAME).then(() => { throw err; });
+      })
   );
 });
 
-// Activate: clean up older caches immediately
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((key) => {
-          if (key.startsWith("amirnet134-") && key !== CACHE_NAME) {
-            console.log("Removing old cache:", key);
-            return caches.delete(key);
-          }
-        })
-      )
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k.indexOf("amirnet134-") === 0 && k !== CACHE_NAME)
+            .map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
-// Fetch: Strategy
 self.addEventListener("fetch", (event) => {
   const req = event.request;
+  if (req.method !== "GET") return;
+
   const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;               // never touch cross-origin
+  if (url.pathname.includes("/api/") || url.pathname.includes("/rest/v1/")) return;
 
-  // Never cache Supabase, APIs, or cross-origin requests
-  if (url.origin !== self.location.origin) {
+  // version.json / build-info: always network, never serve stale metadata
+  if (url.pathname.endsWith("version.json") || url.pathname.endsWith("build-info.js")) {
+    event.respondWith(fetch(req, { cache: "no-store" }).catch(() => caches.match(req)));
     return;
   }
 
-  // Never cache API or sync endpoints
-  if (url.pathname.includes("/api/") || url.pathname.includes("/rest/v1/")) {
-    return;
-  }
-
-  // Version check (version.json): always network-first with cache fallback
-  if (url.pathname.endsWith("version.json")) {
-    event.respondWith(
-      fetch(req, { cache: "no-store" }).catch(() => caches.match(req))
-    );
-    return;
-  }
-
-  // HTML navigation requests: network-first with cache fallback
-  if (req.mode === "navigate" || req.headers.get("accept")?.includes("text/html")) {
+  // Navigations: network first so a fresh deploy wins, offline falls back to shell
+  if (req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html")) {
     event.respondWith(
       fetch(req, { cache: "no-cache" })
-        .then((networkRes) => {
-          if (networkRes && networkRes.ok) {
-            const clone = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
           }
-          return networkRes;
+          return res;
         })
-        .catch(() => caches.match("./") || caches.match("index.html"))
+        .catch(() => caches.match(req).then((r) => r || caches.match("./") || caches.match("index.html")))
     );
     return;
   }
 
-  // Static assets (JS, CSS, data, images): Cache-first with network fallback
+  // Static assets: cache-first, then network with write-through
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
-      return fetch(req).then((networkRes) => {
-        if (networkRes && networkRes.ok && req.method === "GET") {
-          const clone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
         }
-        return networkRes;
+        return res;
       });
     })
   );
 });
 
-// Handle skipWaiting message from client
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data && event.data.type === "GET_BUILD") {
+    event.source && event.source.postMessage({ type: "BUILD", build: BUILD_ID });
   }
 });

@@ -709,6 +709,93 @@ const examData = await import(ROOT + "data/past_exams.js");
   ok(diffs.every((x) => x > 0.15), "no daily set collapses to all-easy", diffs.map((x) => x.toFixed(2)).join(","));
 }
 
+
+/* ============ REGRESSION GUARD: every shipped module must PARSE ============ */
+{
+  // The 2026-12-02 outage was a stray "}" in js/app.js. A SyntaxError in a module
+  // means nothing executes at all, so no runtime test can catch it — only parsing can.
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const files = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.m?js$/.test(e.name)) files.push(p);
+    }
+  };
+  walk("js");
+  ok(files.length >= 15, "all app modules discovered", String(files.length));
+
+  // Parse as real ES modules: a data: URL import validates the grammar exactly
+  // like the browser does (including export default / import assertions).
+  const bad = [];
+  for (const f of files) {
+    const src = readFileSync(f, "utf8");
+    try {
+      await import("data:text/javascript;base64," + Buffer.from(src).toString("base64"));
+    } catch (e) {
+      // a bare specifier / missing dep surfaces at link time, not parse time.
+      // Only syntax errors are our concern here.
+      if (e instanceof SyntaxError) bad.push(f + ": " + e.message);
+    }
+  }
+  ok(bad.length === 0, "every module parses (no stray braces / broken syntax)", bad.join(" | ").slice(0, 300));
+
+  // app.js must import everything it references
+  const app = readFileSync("js/app.js", "utf8");
+  ok(/import\s*\{[^}]*BUILD_STAMP[^}]*\}\s*from/.test(app), "app.js imports BUILD_STAMP (was a ReferenceError)");
+  ok(app.includes('import { BUILD_STAMP } from "./config.js"'), "BUILD_STAMP import points at config.js");
+
+  // watchdog must be a classic script loaded before the module
+  const html = readFileSync("index.html", "utf8");
+  const wdIdx = html.indexOf('src="js/watchdog.js"');
+  const modIdx = html.indexOf('type="module"');
+  ok(wdIdx > 0, "index.html loads the watchdog");
+  ok(wdIdx < modIdx, "watchdog loads BEFORE the app module");
+  ok(!/type="module"[^>]*watchdog/.test(html), "watchdog is a classic script, not a module");
+
+  // no dead Triage remnants in the shell
+  ok(!html.includes("mode=triage"), "no triage links left in index.html");
+  ok(!html.includes("mode=reflex"), "no reflex links left in index.html");
+  ok(!html.includes("רמזור:"), "no traffic-light keyboard hint in the footer");
+}
+
+/* ====== exam-date migration: one-time, non-destructive, choice-preserving ====== */
+{
+  const { applyExamDateFix, LEGACY_EXAM_DATES } = S;
+  ok(!!applyExamDateFix, "applyExamDateFix is exported");
+  ok(LEGACY_EXAM_DATES.includes("2027-01-06"), "legacy hard-coded date is known");
+
+  const legacy = { version: 5, settings: { examDate: "2027-01-06" }, cards: { a: { st: 3, reps: 9 } }, stats: { triaged: 5 } };
+  const fixed = applyExamDateFix(legacy);
+  ok(fixed.settings.examDate === "2027-01-15", "legacy 2027-01-06 moved once to 2027-01-15", fixed.settings.examDate);
+  ok(JSON.stringify(fixed.cards) === JSON.stringify(legacy.cards), "word progress untouched by the date fix");
+  ok(fixed.stats.triaged === 5, "stats untouched by the date fix");
+
+  const chosen = { version: 5, settings: { examDate: "2027-01-06", examDateUserSet: true } };
+  ok(applyExamDateFix(chosen) === chosen, "a user-chosen date is never rewritten");
+  ok(applyExamDateFix(chosen).settings.examDate === "2027-01-06", "user choice preserved verbatim");
+
+  const modern = { version: 5, settings: { examDate: "2028-03-01" } };
+  ok(applyExamDateFix(modern) === modern, "unrelated dates are left alone");
+
+  // idempotent: running twice changes nothing further
+  const twice = applyExamDateFix(applyExamDateFix(legacy));
+  ok(twice.settings.examDate === "2027-01-15", "the fix is idempotent");
+
+  // setting a date yourself must set the flag
+  S.resetAll();
+  S.updateSettings({ examDate: "2027-05-05" });
+  ok(S.getState().settings.examDateUserSet === true, "picking a date sets examDateUserSet");
+  ok(S.getState().settings.examDate === "2027-05-05", "picked date stored", S.getState().settings.examDate);
+
+  // the countdown must be a real number, not NaN
+  const { daysUntilExam } = await import(ROOT + "js/config.js");
+  const n = daysUntilExam("2027-01-15", new Date("2026-12-02T12:00:00Z"));
+  ok(Number.isFinite(n) && n === 44, "exam countdown computes a number (44 days on 2026-12-02)", String(n));
+  ok(!/NaN/.test(String(n)), "countdown is never NaN");
+}
 console.log(`\n———  ${pass} passed · ${fail} failed  ———`);
 process.exit(fail ? 1 : 0);
 /* Helper: Assert clean visible text (no [object, undefined, NaN, null) */
