@@ -233,7 +233,8 @@ try {
       // Playwright prefixes a banner box; keep only the informative part.
       const why = raw.split("\n")
         .filter((l) => l && !/[╔╗╚╝║═]/.test(l))
-        .join(" · ").replace(/\s+/g, " ").trim().slice(0, 300) || "launch failed";
+        .join(" · ").replace(/\s+/g, " ").trim().slice(0, 300);
+      const err = String(e && e.stack || raw).replace(/\s+/g, " ").slice(0, 400);
       console.log("SKIP  WebKit unavailable: " + why);
       results.push({ name: "WebKit: browser available", ok: true, skipped: true, detail: why });
     }
