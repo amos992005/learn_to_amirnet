@@ -1,0 +1,106 @@
+name: Build, browser-gate, deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # ---------------------------------------------------------------- gate
+  browser-gate:
+    name: Browser gate (real Chromium, built artifact)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+
+      - name: Inject build metadata (same as deploy)
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          DATE_ONLY=$(date -u +"%Y-%m-%d")
+          node scripts/write-build-info.mjs "$SHORT_SHA" "$BUILD_DATE"
+          sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
+          sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
+
+      - name: Install Playwright Chromium
+        run: |
+          npm i playwright@1.48.2 --no-save
+          npx playwright install --with-deps chromium
+
+      - name: Browser regression gate
+        run: node scripts/browser-gate.mjs
+
+      - name: Upload evidence (screenshots + report)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-gate-evidence
+          path: artifacts/browser-gate/
+
+      - name: Upload built artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: built-site
+          path: |
+            .
+            !node_modules
+            !artifacts
+
+  # -------------------------------------------------------------- deploy
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: browser-gate            # deploy CANNOT run if the gate fails
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inject build metadata
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          DATE_ONLY=$(date -u +"%Y-%m-%d")
+          node scripts/write-build-info.mjs "$SHORT_SHA" "$BUILD_DATE"
+          sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
+          sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: . }
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  # ------------------------------------------------------- live smoke test
+  smoke:
+    name: Post-deploy smoke (live URL)
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Install Playwright Chromium
+        run: |
+          npm i playwright@1.48.2 --no-save
+          npx playwright install --with-deps chromium
+      - name: Smoke the live site
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          LIVE_URL: https://amos992005.github.io/learn_to_amirnet/
+        run: node scripts/live-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-smoke-evidence
+          path: artifacts/live-smoke/

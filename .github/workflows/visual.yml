@@ -1,0 +1,37 @@
+name: Visual check
+permissions:
+  contents: write
+on:
+  workflow_dispatch:
+  push:
+    paths: ["scripts/visual.sh"]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i playwright@1.48.2 --no-save && npx playwright install --with-deps chromium
+      - run: node scripts/visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: raw/shot_*.png
+      # screenshots are review artefacts, not app source: publish to the
+      # orphan "screens" branch so merges between feature branches never conflict.
+      - name: Publish screenshots
+        if: always()
+        run: |
+          set -e
+          git config user.name "visual-bot"
+          git config user.email "visual-bot@users.noreply.github.com"
+          git checkout --detach
+          git checkout --orphan screens-next
+          git rm -rq --cached . || true
+          git add -f raw/shot_*.png
+          git commit -qm "screenshots ${GITHUB_SHA::7}"
+          git push -f origin screens-next:screens

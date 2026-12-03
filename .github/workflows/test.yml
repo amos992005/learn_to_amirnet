@@ -1,0 +1,47 @@
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Data integrity
+        run: |
+          node -e "
+          import('./data/connectors.js').then(async v => {
+            const e = await import('./data/past_exams.js');
+            const { QUIZLET_WORDS } = await import('./data/quizlet-words.js');
+            const words = [...v.CONNECTORS, ...QUIZLET_WORDS];
+            console.assert(words.length >= 1200, 'word bank too small: ' + words.length);
+            console.assert(v.CONNECTORS.length >= 100, 'connectors < 100');
+            let qs = 0, bad = 0;
+            for (const ex of e.EXAMS) for (const s of ex.sections) {
+              const all = [...s.completions, ...s.restatements, ...s.texts.flatMap(t => t.questions)];
+              for (const q of all) {
+                qs++;
+                if (q.options.length !== 4) bad++;
+                if (!(q.ans >= 0 && q.ans <= 3)) bad++;
+                if (!q.explain) bad++;
+              }
+            }
+            console.log('cards', words.length, 'questions', qs, 'invalid', bad);
+            if (bad) process.exit(1);
+          })"
+      - name: Vocabulary completeness (CSV vs app)
+        run: node scripts/verify-vocab.js > /tmp/vocab-report.json && node -e "const r=require('/tmp/vocab-report.json'); console.log('CSV', r.csv.uniqueTerms, 'app', r.app.uniqueTerms, 'missing', r.diff.missingInApp, 'duplicates', r.diff.appDuplicates)"
+      - name: Install jsdom
+        run: npm i jsdom@25 --no-save
+      - name: Integration tests
+        run: |
+          sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test.mjs
+          sed -i 's|/tmp/pwtest/node_modules/jsdom/lib/api.js|jsdom|' scripts/test-dashboard-assertions.mjs
+          node scripts/test.mjs
+          node scripts/test-fixtures.mjs
+          node scripts/test-sw.mjs
+          node scripts/test-v1-to-v2-update.mjs
+          node scripts/test-dashboard-assertions.mjs
