@@ -341,7 +341,8 @@ function bossQuiz(root, go, { day, resume = false }) {
             ? el("button", { class: "btn primary", onclick: () => go("path", { day, view: "exam" }) }, "📝 לשלב 3 — שאלות אמיתיות")
             : el("button", { class: "btn primary", onclick: () => go("path", { day, view: "cumulative" }) }, "🔁 לשלב 2 — מבחן מצטבר"),
           el("button", { class: "btn ghost", onclick: () => go("path", { day }) }, "חזרה ליום"))));
-      if (all) setTimeout(() => go("path", { day }), 2600);
+      // No timed redirect. This was the second auto-eject: the boss-quiz summary
+      // vanished after 2.6s if the quiz completed the day.
     },
   });
 }
@@ -551,7 +552,11 @@ function examSet(root, go, { day, resume = false }) {
           el("button", { class: "btn primary", onclick: () => reviewSet(picks, answers) }, "🔍 תחקור בעברית"),
           el("button", { class: "btn ghost", onclick: () => go("path", { day }) }, "חזרה ליום"))),
       reviewHost);
-    if (all) setTimeout(() => go("path", { day }), 2200);
+    // NO auto-navigation here. Finishing a set that also completes the day used
+    // to `go("path")` after 2.2s, which threw the learner off the results screen
+    // and the per-question review they had just asked for. The results screen is
+    // now the final state: it stays until an explicit button is pressed.
+    // The "day complete" news belongs to the day screen, not to a timed redirect.
   }
 
   const reviewHost = el("div", { class: "qlist", style: "margin-top:18px" });
@@ -584,13 +589,26 @@ function step(n, label, active) {
     el("span", { class: "n" }, String(n)), el("span", {}, label));
 }
 
+/**
+ * The day-complete celebration.
+ *
+ * It is rendered IN PLACE. It used to be the other way round: finishing a set
+ * or a boss quiz that completed the day fired `setTimeout(() => go("path"),…)`
+ * and physically moved the learner here after 2.2-2.6s. That timeout is gone;
+ * the results screen now stays put, and this card is what the day screen shows
+ * when the learner gets there on their own.
+ */
 function celebrateInline(go, day) {
-  return el("div", { class: "card success", style: "margin-top:16px;text-align:center" },
+  const max = S.maxPathDay();
+  const canNext = day + 1 <= max;
+  return el("div", { class: "card success", id: "day-complete-card", style: "margin-top:16px;text-align:center" },
     el("div", { style: "font-size:44px" }, "🎉"),
     el("h2", { style: "margin:4px 0" }, `יום ${day} הושלם ב-100%`),
     el("p", { class: "muted small", style: "margin:0 0 16px" }, "כל שלושת השלבים סגורים. יום חדש נפתח."),
     el("div", { class: "row", style: "justify-content:center" },
-      el("button", { class: "btn primary", onclick: () => go("path", { day: day + 1 }) }, `ליום ${day + 1} →`),
+      canNext
+        ? el("button", { class: "btn primary", id: "btn-next-day", onclick: () => go("path", { day: day + 1 }) }, `ליום ${day + 1} →`)
+        : null,
       el("button", { class: "btn ghost", onclick: () => go("dashboard") }, "לוח הבקרה")));
 }
 

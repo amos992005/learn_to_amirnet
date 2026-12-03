@@ -299,17 +299,23 @@ async function initPWA() {
       console.warn("SW registration error:", err);
     }
 
-    // When new SW activates and takes control, reload once if appropriate
+    // When a new service worker takes control, reload at most once — and never
+    // while the learner is reading something. A reload used to be possible on
+    // the results/review screen (session is cleared the moment a set is
+    // finished), which looked like the app "throwing them home". A results
+    // screen is not a session, so getSession() could not see it. We now refuse
+    // to reload on any results/review/day-complete screen and just offer the
+    // banner instead.
     let refreshing = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!refreshing) {
-        refreshing = true;
-        // Check session before auto-reload
-        const sess = S.getSession();
-        if (!sess) {
-          window.location.reload();
-        }
+      if (refreshing) return;
+      refreshing = true;
+      if (S.getSession()) return;                     // mid-drill: never
+      if (document.querySelector(".qlist, #day-complete-card, .card.success")) {
+        showUpdateBanner();                           // let the learner choose
+        return;
       }
+      window.location.reload();
     });
   }
 

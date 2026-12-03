@@ -12,6 +12,11 @@
   --en:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box}
+/* Decorative pseudo-elements must never swallow a tap. `.hero::after` is a
+   280x280 glow circle that overlaps the "start the day" button; pseudo-elements
+   default to `pointer-events:auto`, so a real click at the button's centre hit
+   the decoration and the handler never ran. See scripts/test-part-a.mjs. */
+*::before,*::after{pointer-events:none}
 html{scroll-behavior:smooth}
 body{
   margin:0;font-family:var(--font);background:
