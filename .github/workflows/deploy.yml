@@ -77,7 +77,12 @@ jobs:
           sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
-        with: { path: . }
+        with:
+          path: .
+          # v5 defaults include-hidden-files to false; v3 included them. The site
+          # needs .nojekyll (stops Pages running Jekyll). Without this the tar
+          # step fails and the deploy never runs.
+          include-hidden-files: true
       - id: deployment
         uses: actions/deploy-pages@v5
 
