@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read     # to poll for the Pages artifact before deploying it
   pages: write
   id-token: write
 
@@ -95,6 +96,28 @@ jobs:
           # the deploy failure — that was a tracked node_modules symlink; see
           # scripts/test-deploy-artifact.mjs.)
           include-hidden-files: true
+      # deploy-pages does ONE listArtifacts() call with no retry, so if the
+      # artifact has not been indexed yet it dies with
+      #   No artifacts named "github-pages" were found for this workflow run
+      # even though the artifact is there seconds later. Observed on run
+      # 47077398902: artifact created 09:38:49, deploy started 09:38:45.
+      # Wait for it to be listable instead of racing it.
+      - name: Wait for the Pages artifact to be indexed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 45); do
+            n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+                  --jq '[.artifacts[] | select(.name == "github-pages")] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -ge 1 ]; then
+              echo "github-pages artifact is visible (after ~$((i*2))s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the github-pages artifact never became visible; see the upload step"
+          exit 1
+
       - id: deployment
         uses: actions/deploy-pages@v5
 
