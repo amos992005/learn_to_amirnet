@@ -44,12 +44,20 @@ jobs:
       - name: Browser regression gate
         run: node scripts/browser-gate.mjs
 
+      # The two urgent bugs from this round get their own real-browser suite:
+      # A1 the results/review screen must never eject the learner, and A2 the
+      # dashboard buttons must survive a real click at their centre.
+      - name: Part A regression tests (results screen, dashboard buttons)
+        run: node scripts/test-part-a.mjs
+
       - name: Upload evidence (screenshots + report)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: browser-gate-evidence
-          path: artifacts/browser-gate/
+          path: |
+            artifacts/browser-gate/
+            artifacts/part-a/
 
       - name: Upload built artifact
         uses: actions/upload-artifact@v4
