@@ -44,4 +44,6 @@ jobs:
           node scripts/test-fixtures.mjs
           node scripts/test-sw.mjs
           node scripts/test-v1-to-v2-update.mjs
+      - name: Cross-device sync scenarios
+        run: node scripts/test-sync.mjs
           node scripts/test-dashboard-assertions.mjs

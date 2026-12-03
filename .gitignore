@@ -2,3 +2,7 @@ node_modules/
 artifacts/
 *.log
 .DS_Store
+
+# reports that contain the link code / project identifiers must never ship
+SUPABASE-REPORT.md
+*-REPORT.md
