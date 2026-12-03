@@ -78,8 +78,11 @@ function installFetch(server) {
 }
 
 /* ------------------------------------------------------------- fixtures */
-const URL_ = "https://rkazsjjlhfshltfvywyz.supabase.co";
-const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJrYXpzampsaGZzaGx0ZnZ5d3l6Iiwicm9sZSI6ImFub24ifQ.sig";
+// Deliberately a placeholder: this repo is public, and the real project ref /
+// anon key must never appear in it or in the built artifact. These tests use a
+// fake fetch, so any syntactically valid project URL works.
+const URL_ = "https://test-project-ref.supabase.co";
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIn0.sig";
 const SYNC_ID = "a".repeat(32);
 
 const phoneState = () => ({
@@ -287,6 +290,99 @@ function guardFor(stateRef) {
     .then(() => null).catch((e) => e.code);
   ok(pushDirect === "TOO_LARGE", "S8 server independently enforces the 2 MB ceiling", String(pushDirect));
   ok(!server.rows.has(SYNC_ID), "S8 no oversized row was created");
+}
+
+
+/* ================================================================ B) USER-STATE
+   The user's actual phone state: Day 1 fully complete (4/4 groups, boss quiz,
+   daily practice), examDate 2027-01-15, fresh-start marker present, populated
+   word progress. It must survive the schemaVersion migration with NOTHING lost,
+   and the app must behave exactly as before when sync is not configured.
+   ================================================================= */
+{
+  // --- build the realistic "day 1 done" state ---
+  const day1Done = () => {
+    const st = {
+      version: 3,                       // an OLD schema version: migration will run
+      createdAt: 1764000000000,
+      settings: {
+        name: "אמיר", sound: true, ttsRate: 0.95, reflexSeconds: 4,
+        dailyQuota: 40, dailyGoal: 60, planStart: "2026-12-01",
+        examDate: "2027-01-15", examDateUserSet: true,
+      },
+      cards: {},
+      imported: {},
+      stats: { triaged: 40, byDay: { "2026-12-01": 40 } },
+      exams: { "nite-1-s1": { score: 0.75, answers: { q1: "a", q2: "b" }, at: 1764000000000 } },
+      practice: { bossDay1: 8, dailyDone: 1 },
+      plan: {},
+      flags: {},
+    };
+    // 40 words completed across 4 groups of 10, plus a boss quiz, plus practice
+    for (let i = 0; i < 40; i++) st.cards["w" + i] = { st: i < 30 ? 3 : 2, lastAt: 1764000000000 + i, reps: 3 };
+    for (let g = 0; g < 4; g++) st.plan["1:" + g] = true;
+    st.plan["1:boss"] = true;
+    st.flags.day1Complete = true;
+    st.flags.freshStartV2 = true;
+    return st;
+  };
+
+  // The user's device HAS the fresh-start marker (stated in the brief), so the
+  // one-time reset branch is not taken. Seed it the way the device actually is.
+  const mem = new Map([["amirnet134:v1:fresh-start-v2", "1"]]);
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+
+  // Migrate exactly as the app does (migrateState -> applyExamDateFix).
+  const storeMod = await import(ROOT + "js/store.js");
+  const before = day1Done();
+  const beforeCards = Object.keys(before.cards).length;
+  const beforeGroups = Object.keys(before.plan).filter((k) => k.startsWith("1:")).length;
+
+  const migrated = storeMod.migrateState(JSON.parse(JSON.stringify(before)), JSON.stringify(before));
+  const fixed = storeMod.applyExamDateFix(migrated, JSON.stringify(before));
+
+  ok(Object.keys(fixed.cards).length === beforeCards,
+     "B: all 40 word-progress cards survive migration",
+     `${Object.keys(fixed.cards).length}/${beforeCards}`);
+  ok(fixed.plan["1:0"] && fixed.plan["1:1"] && fixed.plan["1:2"] && fixed.plan["1:3"],
+     "B: all 4 completed groups survive");
+  ok(Object.keys(fixed.plan).filter((k) => k.startsWith("1:")).length === beforeGroups,
+     "B: group count unchanged", String(Object.keys(fixed.plan).filter((k) => k.startsWith("1:")).length));
+  ok(fixed.plan["1:boss"] === true, "B: boss quiz completion survives");
+  ok(fixed.practice.bossDay1 === 8 && fixed.practice.dailyDone === 1, "B: daily practice progress survives");
+  ok(Object.keys(fixed.exams).length === 1 && fixed.exams["nite-1-s1"].score === 0.75,
+     "B: exam sitting and its score survive");
+  ok(fixed.settings.examDate === "2027-01-15",
+     "B: examDate 2027-01-15 is untouched (it is not the legacy date)", fixed.settings.examDate);
+  ok(fixed.settings.examDateUserSet === true, "B: user-chosen exam date flag preserved");
+  ok(fixed.settings.name === "אמיר", "B: user name preserved");
+  ok(fixed.stats.triaged === 40, "B: stats preserved");
+  ok(fixed.flags.day1Complete === true && fixed.flags.freshStartV2 === true, "B: completion flags preserved");
+  ok(fixed.version === 5, "B: schema bumped to 5", String(fixed.version));
+
+  // Nothing lost: every card id present, and mastery never regressed.
+  const lost = Object.keys(before.cards).filter((id) => !fixed.cards[id]);
+  ok(lost.length === 0, "B: zero cards lost", lost.slice(0, 5).join(","));
+  const regressed = Object.keys(before.cards).filter((id) => (fixed.cards[id]?.st || 0) !== before.cards[id].st);
+  ok(regressed.length === 0, "B: zero mastery regressions", regressed.slice(0, 5).join(","));
+
+  // Re-running the date fix must not move anything.
+  const again = storeMod.applyExamDateFix(fixed, "{}");
+  ok(again.settings.examDate === "2027-01-15", "B: re-running the fix is a no-op");
+
+  // --- sync NOT configured: the app must behave exactly as before ---
+  ok(sync.loadConnection() === null, "B: no sync connection by default");
+  const noConn = sync.loadConnection();
+  ok(noConn === null, "B: loadConnection returns null, so no sync UI path is taken");
+  // mergeStates is pure: with no remote it returns local unchanged
+  const untouched = mergeStates(fixed, null);
+  ok(untouched === fixed, "B: merge with no remote returns the local state object unchanged");
+  // isEmptyState must NOT consider this state empty
+  ok(isEmptyState(fixed) === false, "B: a completed-day state is not considered empty");
 }
 
 /* ---------------------------------------- the real schema still declares it */
