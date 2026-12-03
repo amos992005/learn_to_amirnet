@@ -3,6 +3,7 @@ import { BUILD_STAMP } from "../config.js";
    Settings · backup · cross-device sync · plan
    ========================================================================= */
 import * as S from "../store.js";
+import * as SYNC from "../sync.js";
 import { el, toast, modal, download, fmtDate } from "../ui.js";
 
 export function render(root, go) {
@@ -34,6 +35,110 @@ export function render(root, go) {
           el("button", { class: "btn sm", onclick: () => pasteCodeModal() }, "📥 הדבק קוד")),
         el("p", { class: "tiny dim", style: "margin-top:8px" },
           `כרטיסים: ${Object.keys(st.cards).length} · מיובאים: ${Object.keys(st.imported).length} · מבחנים שהושלמו: ${Object.keys(st.exams).length}`)),
+      el("div", { class: "card", id: "card-cross-device-sync" },
+        el("h2", { class: "sec" }, "📱 סנכרון בין מכשירים"),
+        (() => {
+          const body = el("div", {});
+          const conn = SYNC.loadConnection();
+
+          const statusChip = (text, kind) => el("span", {
+            style: "display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;" +
+              (kind === "ok" ? "background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.4)"
+               : kind === "err" ? "background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.4)"
+               : "background:rgba(148,163,184,.15);color:#94a3b8;border:1px solid rgba(148,163,184,.35)")
+          }, text);
+
+          // Re-renders ONLY this card (not the whole route), so an inline
+          // connect/disconnect never disturbs the rest of the settings page.
+          const renderRouteLocal = () => {
+            const c = SYNC.loadConnection();
+            if (c) renderConnected(c); else renderDisconnected();
+          };
+
+          // ---------- not connected ----------
+          const renderDisconnected = () => {
+            body.innerHTML = "";
+            const ta = el("textarea", {
+              class: "inp", placeholder: "הדביקו כאן את קוד הקישור (amirnet134://link/…)",
+              style: "min-height:80px;font-size:11px;direction:ltr;text-align:left",
+            });
+            body.append(
+              el("p", { class: "small dim", style: "margin:0 0 10px" },
+                "קוד הקישור מכיל את כתובת הפרויקט, מפתח anon ומזהה סנכרון אקראי. ",
+                el("b", {}, "התייחסו אליו כמו לסיסמה"), " — אל תדביקו אותו במקום ציבורי."),
+              ta,
+              el("div", { class: "row", style: "margin-top:8px" },
+                el("button", { class: "btn sm primary", onclick: async () => {
+                  try {
+                    const parsed = SYNC.parseLinkCode(ta.value);
+                    SYNC.saveConnection({ ...parsed, version: 0 });
+                    toast("התחברנו — מסנכרן…", "ok");
+                    renderRouteLocal();
+                  } catch (e) {
+                    toast(e.message || "קוד קישור לא תקין", "err");
+                  }
+                } }, "🔌 התחבר"))
+            );
+          };
+
+          // ---------- connected ----------
+          const renderConnected = (c) => {
+            body.innerHTML = "";
+            const linkCode = SYNC.buildLinkCode({ url: c.url, key: c.key, syncId: c.syncId });
+            body.append(
+              el("div", { style: "margin-bottom:10px" }, statusChip("מחובר", "ok")),
+              el("p", { class: "small dim", style: "margin:0 0 10px" },
+                c.lastSyncAt ? "סונכרן לאחרונה: " + new Date(c.lastSyncAt).toLocaleString("he-IL") : "טרם סונכרן במכשיר הזה",
+                " · גרסה בענן: ", el("b", {}, String(c.version || 0))),
+              el("div", { class: "row", style: "flex-wrap:wrap;gap:8px" },
+                el("button", { class: "btn sm primary", onclick: async (ev) => {
+                  const btn = ev.target;
+                  btn.disabled = true;
+                  btn.textContent = "מסנכרן…";
+                  try {
+                    const res = await SYNC.syncNow(SYNC.loadConnection(), {
+                      getState: S.getState, setState: S.replaceState, isEmpty: SYNC.isEmptyState,
+                    });
+                    const cur = SYNC.loadConnection();
+                    SYNC.saveConnection({ ...cur, version: res.version, lastSyncAt: Date.now() });
+                    toast(res.pushed ? `סונכרן (גרסה ${res.version})` : `נמשך מהענן (גרסה ${res.version})`, "ok");
+                    renderRouteLocal();
+                  } catch (e) {
+                    toast(e.message || "הסנכרון נכשל", "err");
+                    btn.disabled = false;
+                    btn.textContent = "🔄 סנכרן עכשיו";
+                  }
+                } }, "🔄 סנכרן עכשיו"),
+                el("button", { class: "btn sm", onclick: async () => {
+                  try { await navigator.clipboard.writeText(linkCode); toast("קוד הקישור הועתק — הוסיפו מכשיר נוסף", "ok"); }
+                  catch { toast("לא ניתן להעתיק — פתחו את הקוד ושמרו אותו", "err"); }
+                } }, "📋 העתק קוד קישור"),
+                el("button", { class: "btn sm", onclick: () => {
+                  // export JSON stays available even when sync is misbehaving
+                  download("amirnet134-" + new Date().toISOString().slice(0, 10) + ".json", S.exportJSON());
+                } }, "⬇ ייצוא JSON"),
+                el("button", { class: "btn sm", style: "background:#3f1d1d;border-color:#7f1d1d;color:#ffc4c4", onclick: () => {
+                  modal({
+                    title: "להתנתק מהסנכרון?",
+                    body: el("p", { class: "small" }, "ההתנתקות מסירה את קוד הקישור מהמכשיר הזה בלבד. הנתונים בענן ובמכשיר נשארים."),
+                    actions: [
+                      { label: "ביטול", kind: "" },
+                      { label: "התנתק", kind: "primary", onClick: () => { SYNC.clearConnection(); toast("התנתקת מהסנכרון", "ok"); renderRouteLocal(); } },
+                    ],
+                  });
+                } }, "🔌 התנתק")
+              ),
+              el("details", { style: "margin-top:10px" },
+                el("summary", { class: "tiny dim", style: "cursor:pointer" }, "הצג את קוד הקישור"),
+                el("textarea", { class: "inp", readonly: true, style: "margin-top:6px;min-height:70px;font-size:10px;direction:ltr;text-align:left" },
+                  linkCode))
+            );
+          };
+
+          renderRouteLocal();
+          return body;
+        })()),
+
       el("div", { class: "card" },
         el("h2", { class: "sec" }, "💾 קובץ גיבוי"),
         el("p", { class: "small dim", style: "margin:0 0 10px" }, "קובץ JSON מלא — כולל כל המילים שיובאו מ-Quizlet."),

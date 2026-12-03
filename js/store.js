@@ -203,6 +203,27 @@ export function save(immediate = false) {
 
 export const getState = () => state;
 
+/**
+ * Replace the whole state with a merged result (used by cross-device sync).
+ *
+ * Deliberately conservative: it refuses to accept an empty state when the
+ * current one has progress. The sync layer already guarantees this, but the
+ * store is the last line of defence — a bug upstream must not be able to
+ * erase the learner's work through this door.
+ */
+export function replaceState(next) {
+  if (!next || typeof next !== "object") return false;
+  const countOf = (s) => Object.keys(s && s.cards && typeof s.cards === "object" ? s.cards : {}).length;
+  if (countOf(next) === 0 && countOf(state) > 0) {
+    console.warn("replaceState refused: incoming state has fewer cards than local");
+    return false;
+  }
+  state = { ...defaultState(), ...next, version: Math.max(next.version || 0, state.version || 0) };
+  save(true);
+  emit("state");
+  return true;
+}
+
 
 export function safeResetAll() {
   if (typeof localStorage !== "undefined") {
