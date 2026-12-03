@@ -29,11 +29,23 @@ jobs:
         run: |
           npm i playwright@1.48.2 --no-save
           npx playwright install --with-deps chromium
+      - name: Deploy-artifact guard (no tracked symlinks; tar must exit 0)
+        run: node scripts/test-deploy-artifact.mjs
+
       - name: Browser regression gate
         run: node scripts/browser-gate.mjs
+
+      # The two urgent bugs from this round: A1 the results/review screen must
+      # never eject the learner, A2 the dashboard buttons must survive a real
+      # click at their centre. This is the job that actually runs on PRs.
+      - name: Part A regression tests (results screen, dashboard buttons)
+        run: node scripts/test-part-a.mjs
+
       - name: Evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: browser-gate-evidence
-          path: artifacts/browser-gate/
+          path: |
+            artifacts/browser-gate/
+            artifacts/part-a/
