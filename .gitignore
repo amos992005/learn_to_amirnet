@@ -1,7 +1,11 @@
+node_modules
 node_modules/
-artifacts/
 *.log
 .DS_Store
+
+# dev-only screenshots / capture artifacts must not ship to Pages
+artifacts/
+raw/
 
 # reports that contain the link code / project identifiers must never ship
 SUPABASE-REPORT.md

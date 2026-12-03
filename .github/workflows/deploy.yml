@@ -38,6 +38,9 @@ jobs:
           npm i playwright@1.48.2 --no-save
           npx playwright install --with-deps chromium
 
+      - name: Deploy-artifact guard (no tracked symlinks; tar must exit 0)
+        run: node scripts/test-deploy-artifact.mjs
+
       - name: Browser regression gate
         run: node scripts/browser-gate.mjs
 
@@ -79,9 +82,10 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: .
-          # v5 defaults include-hidden-files to false; v3 included them. The site
-          # needs .nojekyll (stops Pages running Jekyll). Without this the tar
-          # step fails and the deploy never runs.
+          # v5 defaults include-hidden-files to false, v3 included them. The
+          # site needs .nojekyll to stop Pages running Jekyll. (This was NOT
+          # the deploy failure — that was a tracked node_modules symlink; see
+          # scripts/test-deploy-artifact.mjs.)
           include-hidden-files: true
       - id: deployment
         uses: actions/deploy-pages@v5
