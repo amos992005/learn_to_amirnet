@@ -76,13 +76,38 @@ jobs:
           sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
           sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v5
+      - name: Preflight (what is actually in the tree)
+        run: |
+          echo "=== cwd ==="; pwd; ls -la | head -30
+          echo "=== file count ==="; find . -path ./.git -prune -o -type f -print | wc -l
+          echo "=== size ==="; du -sh .
+          echo "=== symlinks ==="; find . -path ./.git -prune -o -type l -print
+          echo "=== files > 4MB ==="; find . -path ./.git -prune -o -type f -size +4M -print
+      - name: Upload Pages artifact
+        id: upload
+        continue-on-error: true
+        uses: actions/upload-pages-artifact@v5
         with:
           path: .
-          # v5 defaults include-hidden-files to false; v3 included them. The site
-          # needs .nojekyll (stops Pages running Jekyll). Without this the tar
-          # step fails and the deploy never runs.
           include-hidden-files: true
+      - name: Save upload diagnostics
+        if: always()
+        run: |
+          mkdir -p /tmp/diag
+          {
+            echo "outcome=${{ steps.upload.outcome }}"
+            echo "artifact_id=${{ steps.upload.outputs.artifact_id }}"
+            echo "artifact_url=${{ steps.upload.outputs.artifact_url }}"
+          } > /tmp/diag/upload.txt 2>&1
+          ls -la /tmp/diag
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upload-diagnostics
+          path: /tmp/diag/
+      - name: Fail if upload failed
+        if: steps.upload.outcome == 'failure'
+        run: exit 1
       - id: deployment
         uses: actions/deploy-pages@v5
 
