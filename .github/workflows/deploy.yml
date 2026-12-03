@@ -76,10 +76,10 @@ jobs:
           sed -i "s/BUILD_ID_PLACEHOLDER/$SHORT_SHA/" sw.js
           sed -i "s/גרסה abca1e6 · 2026-12-02/גרסה $SHORT_SHA · $DATE_ONLY/g" index.html
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: . }
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   # ------------------------------------------------------- live smoke test
   smoke:
